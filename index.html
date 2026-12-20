@@ -2072,8 +2072,9 @@ function onMicTest(text, ms){
   out.textContent = 'raw transcript: ' + (text ? '"' + text + '"' : '(empty)') + '\n' +
     '--- events ---\n' + (recEvents && recEvents.length ? recEvents.join('\n') : '(no events)') + '\n' +
     '--- device ---\n' + micDiagnostics();
-  if(!text){
-    micExplain('nospeech', 'recognition returned an empty transcript after ' + Math.round((ms||0)/1000) + 's');
+  var hadErr = (recEvents || []).some(function(l){ return /error:/.test(l); });
+  if(!text && !hadErr){
+    micExplain('nospeech', 'recognition returned an empty transcript after ' + Math.round((ms||0)/1000) + 's, no error event');
   }
 }
 
