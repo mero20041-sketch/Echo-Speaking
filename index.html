@@ -110,6 +110,8 @@ mark{background:var(--ai);color:var(--af);border-radius:4px;padding:0 3px}
 .live{margin-top:14px;border-top:1px dashed var(--aj);padding-top:12px}
 .dots{display:flex;gap:4px;height:26px;align-items:center;margin-bottom:8px}
 .dots i{width:4px;border-radius:2px;background:var(--af);height:6px;transition:height .08s}
+.dots.live i{animation:dotPulse .9s infinite ease-in-out}
+@keyframes dotPulse{0%,100%{height:5px;opacity:.45}50%{height:22px;opacity:1}}
 .heard{direction:ltr;text-align:left;font-size:15px;color:var(--af);min-height:22px;line-height:1.5}
 .heard:empty:before{content:"…";color:var(--ao)}
 
@@ -936,43 +938,62 @@ function listening(){
 }
 function startListening(mode, onText){
   if(!SR){
-    toast('المتصفح ده مش بيدعم التعرف على الكلام. استخدم Chrome، أو اكتب اللي سمعته.');
+    micExplain('no-api', 'SpeechRecognition: not exposed');
     return false;
   }
   if(recActive) return false;
   try{ if(window.speechSynthesis) window.speechSynthesis.cancel(); }catch(e){}
-  recFinal = ''; recConf = []; recWords = []; recFirst = 0; recMode = mode; recManual = false; recDone = false; recStart = Date.now();
+  /* Android gives the microphone to one consumer at a time: drop the level meter
+     and any recorder stream before the recogniser opens the mic. */
+  try{ meterStop(); }catch(e){}
+  recFinal = ''; recConf = []; recWords = []; recFirst = 0; recMode = mode;
+  recManual = false; recDone = false; recStart = Date.now();
+  recEvents = []; recLastResult = 0; recGotFinal = false; recLastChunk = '';
+  meter.pauses = 0; meter.longest = 0; meter.url = null;
   recHandlers = {onText: onText};
   recTarget = mode === 'practice' && curItem ? curItem.t : (mode === 'role' ? rTarget : '');
-  try{ rec = new SR(); }catch(e){ toast('مش قادر أشغّل المايك'); return false; }
+  try{ rec = new SR(); }catch(e){ micExplain('other', 'new SpeechRecognition() threw: ' + e); return false; }
   rec.lang = 'en-US';
-  rec.continuous = true;
+  rec.continuous = false;
   rec.interimResults = true;
-  rec.maxAlternatives = 3;
+  rec.maxAlternatives = 1;
+  rec.onstart = function(){ micLog('start'); armWatchdog(); };
+  rec.onspeechstart = function(){ micLog('speechstart'); armWatchdog(); };
+  rec.onspeechend = function(){ micLog('speechend'); };
+  rec.onaudiostart = function(){ micLog('audiostart'); };
+  rec.onaudioend = function(){ micLog('audioend'); };
+  rec.onnomatch = function(){ micLog('nomatch'); };
   rec.onresult = function(e){
     var interim = '', i, k;
+    if(recLastResult){ var gap = Date.now() - recLastResult; if(gap > 1100){ meter.pauses++; if(gap > meter.longest) meter.longest = gap; } }
+    recLastResult = Date.now();
     for(i = e.resultIndex; i < e.results.length; i++){
       var r = e.results[i], alt = r[0];
       if(r.isFinal){
-        if(recTarget){ var bs = -1; for(k = 0; k < r.length; k++){ var q = align(recTarget, r[k].transcript).filter(function(o){ return o.s === 'ok'; }).length; if(q > bs){ bs = q; alt = r[k]; } } }
-        recFinal += alt.transcript + ' '; recConf.push(alt.confidence || 0); recWords.push(toks(alt.transcript).length);
-      } else interim += r[0].transcript + ' ';
+        var chunk = String(alt.transcript || '').trim();
+        if(chunk && chunk === recLastChunk) continue;
+        recLastChunk = chunk;
+        recGotFinal = true;
+        recFinal += alt.transcript + ' ';
+        if(recMode !== 'free') armGrace();
+        recConf.push(alt.confidence || 0);
+        recWords.push(toks(alt.transcript).length);
+        micLog('final:"' + String(alt.transcript).slice(0, 40) + '"');
+      } else {
+        interim += r[0].transcript + ' ';
+      }
     }
     if(!recFirst && (recFinal || interim)) recFirst = Date.now();
     if(recHandlers && recHandlers.onText){
       recHandlers.onText((recFinal + ' ' + interim).replace(/\s+/g,' ').trim());
     }
+    armWatchdog();
   };
   rec.onerror = function(e){
     var err = (e && e.error) || 'unknown';
-    if(err === 'no-speech'){ toast('مسمعتش صوت — اتكلم أقرب للمايك'); return; }
+    micLog('error:' + err);
+    if(err === 'no-speech'){ armWatchdog(); return; }
     if(err === 'aborted') return;
-    if(err === 'audio-capture' && meterOK){
-      meterOK = false; meterStop();
-      micExplain('busy', 'recognition error: audio-capture (retrying without the level meter)');
-      recManual = false;
-      return;
-    }
     var kind = err === 'not-allowed' ? 'permission'
       : err === 'service-not-allowed' ? 'service'
       : err === 'audio-capture' ? 'busy'
@@ -983,17 +1004,54 @@ function startListening(mode, onText){
     recManual = true;
   };
   rec.onend = function(){
-    if(!recManual && recActive){
-      try{ rec.start(); }catch(e){ recManual = true; finishListening(); }
-    } else {
+    micLog('end');
+    if(recManual || !recActive){ finishListening(); return; }
+    if(recMode !== 'free' && recGotFinal){
+      micLog('finishing-after-final');
       finishListening();
+      return;
     }
+    setTimeout(function(){
+      if(!recActive || recManual) return;
+      try{ rec.start(); micLog('restart'); }catch(e2){ recManual = true; finishListening(); }
+    }, 120);
   };
-  try{ rec.start(); }catch(e){ toast('مش قادر أبدأ التسجيل'); return false; }
+  try{ rec.start(); }catch(e){ micExplain('other', 'recognition.start() threw: ' + e); return false; }
   recActive = true;
-  if(meterOK) setTimeout(function(){ if(recActive) meterStart(); }, 800);
+  micLog('listening:' + mode);
+  armWatchdog();
   return true;
 }
+var recWatch = null, recGrace = null, recEvents = [], recLastResult = 0, recGotFinal = false, recLastChunk = '';
+function armGrace(){
+  if(recGrace) clearTimeout(recGrace);
+  recGrace = setTimeout(function(){
+    if(!recActive) return;
+    micLog('grace: finishing');
+    recManual = true;
+    try{ if(rec) rec.stop(); }catch(e){}
+    finishListening();
+  }, 1500);
+}
+function micLog(s){
+  try{ recEvents.push(Math.round((Date.now() - recStart) / 1000) + 's ' + s); }catch(e){}
+  if(recEvents.length > 60) recEvents.shift();
+}
+function armWatchdog(){
+  if(recWatch){ clearTimeout(recWatch); recWatch = null; }
+  if(!recActive) return;
+  recWatch = setTimeout(function(){
+    if(!recActive) return;
+    micLog('watchdog: no result, no error');
+    recManual = true;
+    try{ if(rec) rec.stop(); }catch(e){}
+    var m = recMode;
+    micBanner('المتصفح مسمعش أي صوت خالص في ٩ ثواني. اتكلم أقرب للمايك، أو استخدم وضع التسجيل: تسجّل وتسمع نفسك وتقارن بودانك.', 'watchdog: 9s, 0 results, 0 errors. events: ' + recEvents.join(' | '));
+    toast('مسمعتش حاجة — فتحت وضع التسجيل');
+    setTimeout(function(){ openRecorder(m === 'mictest' ? 'test' : (m || 'practice')); }, 500);
+  }, 9000);
+}
+
 function stopListening(){
   if(!recActive) return;
   recManual = true;
@@ -2011,7 +2069,9 @@ function micTest(){
 function onMicTest(text, ms){
   var out = document.getElementById('micOut');
   if(!out) return;
-  out.textContent = 'raw transcript: ' + (text ? '"' + text + '"' : '(empty)') + '\n' + micDiagnostics();
+  out.textContent = 'raw transcript: ' + (text ? '"' + text + '"' : '(empty)') + '\n' +
+    '--- events ---\n' + (recEvents && recEvents.length ? recEvents.join('\n') : '(no events)') + '\n' +
+    '--- device ---\n' + micDiagnostics();
   if(!text){
     micExplain('nospeech', 'recognition returned an empty transcript after ' + Math.round((ms||0)/1000) + 's');
   }
