@@ -2206,6 +2206,9 @@ function openRecorder(mode){
     if(mode === 'practice' && sent){
       words.innerHTML = toks(sent).map(function(w){ return '<button class="chip" data-w="' + esc(w) + '" dir="ltr">' + esc(w) + '</button>'; }).join('');
       words.hidden = false;
+    } else if((mode === 'word' || mode === 'term') && sent){
+      words.innerHTML = '<button class="chip" data-ok="1">✓ قلتها صح</button>';
+      words.hidden = false;
     } else { words.innerHTML = ''; words.hidden = true; }
   }
   var tip = recSheetEl('recTip');
@@ -2358,10 +2361,29 @@ function micBootStatement(){
   var p1 = document.getElementById('recPlay'); if(p1) p1.onclick = function(){ recPlaySentence(DB.settings.rate); };
   var p2 = document.getElementById('recSlow'); if(p2) p2.onclick = function(){ recPlaySentence(0.62); };
   var w = document.getElementById('recWords');
-  if(w) w.onclick = function(e){ var c = e.target.closest('button'); if(c) recMarkWord(c.dataset.w); };
+  if(w) w.onclick = function(e){
+    var c = e.target.closest('button');
+    if(!c) return;
+    if(c.dataset.ok){ recSelfPass(); return; }
+    recMarkWord(c.dataset.w);
+  };
   var bx = document.getElementById('micBannerX');
   if(bx) bx.onclick = function(){ var m = document.getElementById('micBanner'); if(m) m.hidden = true; };
 })();
+
+function recSelfPass(){
+  var el = document.getElementById('recSent');
+  var w = el ? (el.textContent || '').trim() : '';
+  if(!w){ recClose(); return; }
+  DB.words = DB.words || {};
+  DB.words[w] = (DB.words[w] || 0) + 1;
+  bump('wordsOk');
+  addActivity(3, 100, 'spoken');
+  save();
+  if(document.getElementById('wGrid')) renderWords();
+  toast('✓ ' + w);
+  recClose();
+}
 
 /* boot */
 applyTheme();
