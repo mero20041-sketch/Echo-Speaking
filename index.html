@@ -1,0 +1,1154 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d0f14">
+<title>Echo — معمل الكلام الإنجليزي</title>
+<style>
+:root{
+  --bg:#0d0f14; --bg2:#151821; --bg3:#1c2030; --line:#262b3a;
+  --text:#e8ecf4; --muted:#8b93a7; --acc:#ff8a3d; --acc2:#3ddc97; --warn:#ffb020; --bad:#ff5f56;
+  --r:16px; --shadow:0 10px 30px rgba(0,0,0,.35);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  background:radial-gradient(1200px 600px at 80% -10%, #1b2233 0%, var(--bg) 55%) no-repeat, var(--bg);
+  color:var(--text); font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Naskh Arabic",Tahoma,sans-serif;
+  min-height:100vh; padding-bottom:calc(78px + env(safe-area-inset-bottom));
+  font-size:16px; line-height:1.55;
+}
+a{color:var(--acc);text-decoration:none}
+button{font:inherit;color:inherit}
+.wrap{max-width:720px;margin:0 auto;padding:0 14px}
+
+/* top bar */
+header.top{position:sticky;top:0;z-index:20;backdrop-filter:blur(12px);background:rgba(13,15,20,.82);border-bottom:1px solid var(--line)}
+.top-in{display:flex;align-items:center;gap:10px;padding:10px 0}
+.brand{display:flex;align-items:baseline;gap:8px;flex:1;min-width:0}
+.brand b{font-size:20px;letter-spacing:.5px;color:#fff}
+.brand span{font-size:12px;color:var(--muted)}
+.hud{display:flex;gap:6px;align-items:center}
+.pill{background:var(--bg3);border:1px solid var(--line);border-radius:999px;padding:5px 10px;font-size:13px;font-weight:700;white-space:nowrap}
+.pill.link{color:var(--acc2)}
+
+/* nav */
+nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:30;background:rgba(15,18,25,.95);border-top:1px solid var(--line);backdrop-filter:blur(12px);padding-bottom:env(safe-area-inset-bottom)}
+.tabs-in{display:grid;grid-template-columns:repeat(4,1fr);max-width:720px;margin:0 auto}
+.tab{background:none;border:0;padding:10px 4px 12px;display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--muted);font-size:11px;font-weight:700;cursor:pointer}
+.tab i{font-style:normal;font-size:19px;line-height:1}
+.tab.on{color:var(--acc)}
+
+/* views */
+.view{display:none;padding-top:14px}
+.view.on{display:block}
+h1{font-size:19px;margin:6px 0 12px}
+h3{font-size:15px;margin:0 0 10px}
+.card{background:var(--bg2);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:12px;box-shadow:var(--shadow)}
+.card.flat{box-shadow:none}
+
+/* chips */
+.chips{display:flex;gap:8px;margin-bottom:12px;overflow-x:auto;padding-bottom:2px}
+.chip{background:var(--bg2);border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-size:13px;font-weight:700;color:var(--muted);cursor:pointer;white-space:nowrap}
+.chip.on{background:var(--acc);border-color:var(--acc);color:#191206}
+
+/* practice card */
+.card-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-size:12px;color:var(--muted)}
+.tag{background:var(--bg3);border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:11px;font-weight:700}
+.target{direction:ltr;text-align:left;font-size:21px;line-height:1.5;font-weight:600;color:#fff;margin:6px 0 16px;letter-spacing:.2px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.btn{background:var(--bg3);border:1px solid var(--line);border-radius:12px;padding:11px 14px;font-size:14px;font-weight:700;cursor:pointer;transition:.15s;flex:1 1 auto;min-width:96px}
+.btn:active{transform:scale(.98)}
+.btn.primary{background:var(--acc);border-color:var(--acc);color:#191206}
+.btn.rec{background:#3a1f22;border-color:#6b2a2f;color:#ffb4ae}
+.btn.rec.on{background:var(--bad);border-color:var(--bad);color:#fff;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{opacity:.65}}
+.btn.ghost{background:transparent}
+.btn.sm{padding:8px 10px;font-size:12px;min-width:0;flex:0 0 auto}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+
+.live{margin-top:14px;border-top:1px dashed var(--line);padding-top:12px}
+.dots{display:flex;gap:4px;height:26px;align-items:center;margin-bottom:8px}
+.dots i{width:4px;border-radius:2px;background:var(--acc2);height:6px;transition:height .08s}
+.heard{direction:ltr;text-align:left;font-size:15px;color:var(--acc2);min-height:22px;line-height:1.5}
+.heard:empty:before{content:"…";color:var(--muted)}
+
+.typing textarea{width:100%;direction:ltr;text-align:left;background:var(--bg3);border:1px solid var(--line);border-radius:12px;color:var(--text);padding:12px;font:inherit;font-size:16px;min-height:74px;resize:vertical}
+
+/* result */
+.result{margin-top:14px;border-top:1px dashed var(--line);padding-top:14px}
+.scorebox{display:flex;gap:14px;align-items:center;margin-bottom:12px}
+.ring{width:78px;height:78px;border-radius:50%;flex:0 0 auto;background:conic-gradient(var(--c) calc(var(--p) * 1%), #242938 0);display:grid;place-items:center}
+.ring b{background:var(--bg2);width:62px;height:62px;border-radius:50%;display:grid;place-items:center;font-size:19px;font-weight:800}
+.metrics{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--muted);min-width:0}
+.metrics b{color:var(--text)}
+.words{display:flex;flex-wrap:wrap;gap:6px;direction:ltr;justify-content:flex-start;margin-bottom:10px}
+.w{font-size:14px;padding:4px 9px;border-radius:8px;font-weight:600;border:1px solid transparent}
+.w.ok{background:rgba(61,220,151,.13);color:#7df0bd;border-color:rgba(61,220,151,.3)}
+.w.near{background:rgba(255,176,32,.14);color:#ffd27a;border-color:rgba(255,176,32,.35)}
+.w.miss{background:rgba(255,95,86,.14);color:#ff9d97;border-color:rgba(255,95,86,.35)}
+.w.extra{background:rgba(139,147,167,.12);color:#aab2c6;border-color:var(--line);text-decoration:line-through}
+.extras{direction:ltr;text-align:left;font-size:12px;color:var(--muted);margin-bottom:10px}
+.tip{font-size:13.5px;background:var(--bg3);border:1px solid var(--line);border-radius:12px;padding:10px 12px;color:#cfd6e6}
+.tip b{color:var(--acc)}
+.tip ul{margin:6px 0 0;padding-inline-start:18px}
+.tip li{margin:2px 0}
+
+/* words grid */
+.wgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.wcard{background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:10px;cursor:pointer;text-align:left;direction:ltr;position:relative}
+.wcard b{display:block;font-size:16px;color:#fff}
+.wcard small{display:block;direction:rtl;text-align:right;color:var(--muted);font-size:11.5px;line-height:1.35;margin-top:3px}
+.wcard.done{border-color:rgba(61,220,151,.45)}
+.wm{position:absolute;top:6px;right:6px;background:var(--bg3);border:1px solid var(--line);border-radius:9px;padding:4px 7px;font-size:13px;cursor:pointer;line-height:1}
+.wcard.done b:after{content:" ✓";color:var(--acc2)}
+
+/* progress */
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:12px}
+.stat{background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:12px}
+.stat b{display:block;font-size:22px;color:#fff;line-height:1.2}
+.stat span{font-size:12px;color:var(--muted)}
+.bars{display:flex;align-items:flex-end;gap:5px;height:92px;margin:8px 0 4px}
+.bars div{flex:1;background:var(--bg3);border-radius:5px 5px 0 0;position:relative;min-height:3px}
+.bars div.on{background:linear-gradient(180deg,var(--acc),#a34d17)}
+.barlabels{display:flex;gap:5px;font-size:9px;color:var(--muted);text-align:center}
+.barlabels span{flex:1}
+
+/* misc */
+.note{font-size:12.5px;color:var(--muted);line-height:1.6}
+.banner{background:#2a1e12;border:1px solid #6b4a1f;color:#ffcf94;border-radius:12px;padding:10px 12px;font-size:13px;margin-bottom:12px;display:none}
+.banner.on{display:block}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(88px + env(safe-area-inset-bottom));background:#22283a;border:1px solid var(--line);color:#fff;padding:10px 16px;border-radius:999px;font-size:13px;font-weight:700;z-index:50;opacity:0;pointer-events:none;transition:.25s;max-width:88vw;text-align:center}
+#toast.on{opacity:1}
+select{width:100%;background:var(--bg3);border:1px solid var(--line);border-radius:12px;color:var(--text);padding:11px;font:inherit;font-size:14px}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.fstats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px}
+.fstats>div{background:var(--bg3);border:1px solid var(--line);border-radius:12px;padding:8px 4px;text-align:center}
+.fstats b{display:block;font-size:19px;color:#fff;line-height:1.2}
+.fstats span{font-size:10.5px;color:var(--muted)}
+.hist{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;padding:7px 0;border-bottom:1px solid var(--line);color:var(--muted)}
+.hist:last-child{border-bottom:0}
+.hist b{color:var(--text);font-weight:700}
+details summary{cursor:pointer;color:var(--muted);font-size:13px;font-weight:700}
+details p{font-size:13px;color:#c6cddd;margin:8px 0 0}
+footer{text-align:center;padding:6px 0 20px}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap top-in">
+  <div class="brand"><b>Echo</b><span>معمل الكلام الإنجليزي</span></div>
+  <div class="hud">
+    <span class="pill" id="hudStreak">🔥 0</span>
+    <span class="pill" id="hudMin">⏱ 0</span>
+    <a class="pill link" href="https://mero20041-sketch.github.io/Abdo_Stady_Manger/" target="_blank" rel="noopener">جينيس</a>
+  </div>
+</div></header>
+
+<main class="wrap">
+  <div class="banner" id="banner"></div>
+
+  <!-- ═══ PRACTICE ═══ -->
+  <section class="view on" id="v-practice">
+    <div class="chips" id="levelChips">
+      <button class="chip on" data-lvl="0">الكل</button>
+      <button class="chip" data-lvl="1">سهل</button>
+      <button class="chip" data-lvl="2">متوسط</button>
+      <button class="chip" data-lvl="3">متقدم</button>
+    </div>
+
+    <div class="card">
+      <div class="card-top"><span class="tag" id="pTag">life</span><span id="pBest"></span></div>
+      <p class="target" id="pText" dir="ltr"></p>
+      <div class="row">
+        <button class="btn primary" id="btnPlay">🔊 اسمع</button>
+        <button class="btn" id="btnSlow">🐢 بطيء</button>
+        <button class="btn rec" id="btnRec">🎤 اتكلم</button>
+        <button class="btn" id="btnType">⌨️ اكتب</button>
+      </div>
+      <div class="live" id="pLive" hidden>
+        <div class="dots" id="pDots"></div>
+        <div class="heard" id="pHeard" dir="ltr"></div>
+      </div>
+      <div class="typing" id="pTyping" hidden style="margin-top:12px">
+        <textarea id="pInput" dir="ltr" placeholder="اكتب بالإنجليزي اللي سمعته…" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
+        <div class="row" style="margin-top:8px"><button class="btn primary" id="btnCheck">قارن</button></div>
+      </div>
+      <div class="result" id="pResult" hidden></div>
+    </div>
+
+    <div class="row" style="margin-bottom:10px">
+      <button class="btn ghost" id="btnPrev">→ اللي قبله</button>
+      <button class="btn ghost" id="btnNext">اللي بعده ←</button>
+    </div>
+    <p class="note" id="pCounter" style="text-align:center;margin:0 0 12px"></p>
+    <div class="card flat">
+      <h3>إزاي تستخدمه</h3>
+      <p class="note">١. دوس <b>🔊 اسمع</b> واسمع الجملة مرتين.<br>
+      ٢. دوس <b>🎤 اتكلم</b> وقولها بصوتك، وبعدها <b>⏹ خلّص</b>.<br>
+      ٣. بص على الكلمات الحمراء — دي اللي محتاجة شغل — وكرّرها.</p>
+      <p class="note" style="margin-top:8px">مفيش مايك أو في مكان هادي؟ دوس <b>⌨️ اكتب</b> واكتب اللي سمعته، والمقارنة هتشتغل برضه.</p>
+    </div>
+  </section>
+
+  <!-- ═══ FREE TALK ═══ -->
+  <section class="view" id="v-free">
+    <h1>اتكلم بحرية</h1>
+    <div class="card">
+      <div class="card-top"><span class="tag">سؤال مفتوح</span><span id="fTimer">0:00</span></div>
+      <p class="target" id="fPrompt" dir="ltr"></p>
+      <div class="row">
+        <button class="btn" id="btnFPrompt">🔊 اسمع السؤال</button>
+        <button class="btn" id="btnFNext">🎲 سؤال تاني</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn rec" id="btnFRec">🎤 ابدأ الكلام</button>
+      </div>
+      <div class="live" id="fLive" hidden>
+        <div class="dots" id="fDots"></div>
+        <div class="heard" id="fHeard" dir="ltr"></div>
+      </div>
+      <div class="result" id="fResult" hidden></div>
+    </div>
+    <div class="card flat">
+      <h3>آخر المحاولات</h3>
+      <div id="fHistory"><p class="note">لسه مفيش محاولات.</p></div>
+    </div>
+  </section>
+
+  <!-- ═══ WORDS ═══ -->
+  <section class="view" id="v-words">
+    <h1>كلمات صعبة على المصري</h1>
+    <p class="note" style="margin-bottom:12px">دوس على الكلمة تسمعها بالصوت الأمريكي، وبعدها دوس 🎤 وقولها. أخضر معناها إن اللي قلته طابق اللي مكتوب.</p>
+    <div class="wgrid" id="wGrid"></div>
+  </section>
+
+  <!-- ═══ PROGRESS ═══ -->
+  <section class="view" id="v-progress">
+    <h1>تقدمك</h1>
+    <div class="stats">
+      <div class="stat"><b id="sStreak">0</b><span>أيام متتالية</span></div>
+      <div class="stat"><b id="sMin">0</b><span>دقيقة كلام</span></div>
+      <div class="stat"><b id="sTries">0</b><span>محاولة</span></div>
+      <div class="stat"><b id="sAvg">—</b><span>متوسط الدقة</span></div>
+    </div>
+    <div class="card">
+      <h3>الصوت</h3>
+      <p class="note" style="margin:0 0 6px">صوت القراءة (لازم يكون أمريكي)</p>
+      <select id="voiceSel"></select>
+      <p class="note" style="margin:12px 0 4px">السرعة: <b id="rateVal">0.95</b></p>
+      <input id="rateRange" type="range" min="0.6" max="1.2" step="0.05" value="0.95">
+      <div class="row" style="margin-top:10px"><button class="btn sm" id="btnTestVoice">🔊 جرّب الصوت</button></div>
+    </div>
+    <div class="card">
+      <h3>آخر 14 يوم</h3>
+      <div class="bars" id="pBars"></div>
+      <div class="barlabels" id="pBarLabels"></div>
+    </div>
+    <div class="card">
+      <h3>إيه اللي اتحسن</h3>
+      <div id="pMastery" class="note">ابدأ أول تمرين وهتلاقي هنا إحصائيات.</div>
+    </div>
+    <div class="row">
+      <button class="btn" id="btnCopy">📋 انسخ ملخص اليوم</button>
+      <a class="btn" href="https://mero20041-sketch.github.io/Abdo_Stady_Manger/" target="_blank" rel="noopener" style="text-align:center">🎓 افتح جينيس</a>
+    </div>
+    <div class="card flat" style="margin-top:12px">
+      <details>
+        <summary>إزاي التطبيق بيقيّمك، وإيه اللي مش بيعمله</summary>
+        <p>التطبيق بيسمعك بالتعرف على الكلام المدمج في المتصفح (مجاني، ومحتاج إنترنت). بعدها بيقارن اللي اتسمع بالجملة الأصلية كلمة بكلمة، ويحسب سرعتك بالكلمة في الدقيقة، ويعدّ الوقفات الطويلة والحشو (um / uh / like).</p>
+        <p>اللي مش بيعمله: مش بيقيّم النطق نفسه حرف بحرف زي الخدمات المدفوعة (يعني مش هيقولك إن الـ th نطقتها غلط لو الكلمة اتسمعت صح). لو كلمة اتسمعت قريبة من الصح بتتعلم أصفر مش أحمر. التدريب الحقيقي هو إنك تسمع وتعيد كل يوم.</p>
+      </details>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button class="btn ghost" id="btnReset">🗑 امسح كل البيانات</button>
+    </div>
+    <footer><p class="note">Echo — ‏مبني لك، مربوط بـ <a href="https://mero20041-sketch.github.io/Abdo_Stady_Manger/" target="_blank" rel="noopener">جينيس</a>.</p></footer>
+  </section>
+</main>
+
+<nav class="tabs"><div class="tabs-in">
+  <button class="tab on" data-view="practice"><i>🎯</i>تمرين</button>
+  <button class="tab" data-view="free"><i>💬</i>اتكلم</button>
+  <button class="tab" data-view="words"><i>🔤</i>كلمات</button>
+  <button class="tab" data-view="progress"><i>📈</i>تقدم</button>
+</div></nav>
+
+<div id="toast"></div>
+
+<script>
+/* Echo — English speaking lab. No keys, no paid services: browser speech synthesis + browser speech recognition. */
+(function(){
+'use strict';
+
+/* ───────────────────────── data ───────────────────────── */
+var ITEMS = [
+  /* level 1 — everyday */
+  {t:"I get up before five every morning.", tag:"life", lvl:1},
+  {t:"I study for two hours before breakfast.", tag:"life", lvl:1},
+  {t:"My brother asked me to help him with his homework.", tag:"life", lvl:1},
+  {t:"I keep a notebook beside my bed.", tag:"life", lvl:1},
+  {t:"I'd rather walk than take the bus.", tag:"life", lvl:1},
+  {t:"Can you say that again a little slower?", tag:"life", lvl:1},
+  {t:"I'm not sure I understand the question.", tag:"life", lvl:1},
+  {t:"That's a good point. Let me think about it.", tag:"life", lvl:1},
+  {t:"I've been working on this for three weeks.", tag:"life", lvl:1},
+  {t:"What time does the library close?", tag:"life", lvl:1},
+  {t:"I usually practice English on my way to school.", tag:"life", lvl:1},
+  {t:"He told me the meeting starts at nine.", tag:"life", lvl:1},
+  {t:"I need to charge my phone before we leave.", tag:"life", lvl:1},
+  {t:"We ran out of milk, so I went to the store.", tag:"life", lvl:1},
+  {t:"I'm looking forward to the weekend.", tag:"life", lvl:1},
+  {t:"Could you help me move this table?", tag:"life", lvl:1},
+  {t:"I forgot my umbrella again.", tag:"life", lvl:1},
+  {t:"Sorry I'm late. The traffic was terrible.", tag:"life", lvl:1},
+  /* level 2 — projects, opinions */
+  {t:"Astra Care watches an astronaut's health from three days away.", tag:"space", lvl:2},
+  {t:"The app compares every reading to that astronaut's own baseline.", tag:"space", lvl:2},
+  {t:"If the numbers move too far, it tells the crew to watch or escalate.", tag:"space", lvl:2},
+  {t:"Every status shows the rule that fired and the evidence behind it.", tag:"space", lvl:2},
+  {t:"I built the first version in a weekend for NASA Space Apps.", tag:"space", lvl:2},
+  {t:"Real records and synthetic data never sit in the same table.", tag:"space", lvl:2},
+  {t:"I would rather ship a small honest tool than a big broken one.", tag:"study", lvl:2},
+  {t:"Genius splits a subject into tasks and shows what I actually finished.", tag:"study", lvl:2},
+  {t:"Periapsis collects aerospace references for Arabic-speaking students.", tag:"study", lvl:2},
+  {t:"Most of the good books are in English, and that is the real barrier.", tag:"study", lvl:2},
+  {t:"I keep coming back to artificial gravity: a ship spinning to hold a crew near one g.", tag:"space", lvl:2},
+  {t:"The hardest part was deciding what the project is allowed to claim.", tag:"space", lvl:2},
+  {t:"I learned to work against a routine I do not renegotiate every morning.", tag:"study", lvl:2},
+  {t:"A claim I cannot show evidence for is one I should not make.", tag:"study", lvl:2},
+  {t:"My English improved the day I stopped translating in my head.", tag:"study", lvl:2},
+  {t:"I wrote down every word I did not know and used it the next day.", tag:"study", lvl:2},
+  {t:"The prototype stays a prototype until somebody tests it in space.", tag:"space", lvl:2},
+  {t:"I want to be the person who can explain the design, not just build it.", tag:"study", lvl:2},
+  /* level 3 — interview shape */
+  {t:"When I was seventeen, I taught myself enough astrodynamics to read a textbook nobody assigned me.", tag:"mit", lvl:3},
+  {t:"What I care about is not the idea; it is whether the idea survives a test I designed myself.", tag:"mit", lvl:3},
+  {t:"I would rather be corrected in an interview than flattered, because the correction is the useful part.", tag:"mit", lvl:3},
+  {t:"My father's friend told me that nothing God sends arrives without something good inside it.", tag:"mit", lvl:3},
+  {t:"I stopped waiting to feel ready, and started with the first hour.", tag:"mit", lvl:3},
+  {t:"If you give me a problem with no clear answer, I will build the smallest version that can be tested.", tag:"mit", lvl:3},
+  {t:"I want to design spacecraft, and I would like to do it where the standard is high.", tag:"mit", lvl:3},
+  {t:"The year after high school was not a gap in my work; it was the first time I chose the work.", tag:"mit", lvl:3},
+  {t:"I would tell a younger student to build something small enough to finish before the motivation runs out.", tag:"mit", lvl:3},
+  /* american sounds */
+  {t:"I ordered a bottle of water and a little butter.", tag:"sounds", lvl:1},
+  {t:"The city is pretty busy in the winter.", tag:"sounds", lvl:1},
+  {t:"She said she'd rather stay than drive downtown.", tag:"sounds", lvl:1},
+  {t:"Thirty-three thirsty travelers arrived early.", tag:"sounds", lvl:2},
+  {t:"The weather was worse than we expected on Thursday.", tag:"sounds", lvl:2},
+  {t:"He really reads a lot of literature about rockets.", tag:"sounds", lvl:2},
+  {t:"Can you call Carl at the hospital before noon?", tag:"sounds", lvl:1},
+  {t:"I can't do it today, but I can do it tomorrow.", tag:"sounds", lvl:1},
+  {t:"Would you mind repeating that one more time?", tag:"sounds", lvl:1},
+  {t:"The world's first words were probably harder to record.", tag:"sounds", lvl:2}
+];
+
+var PROMPTS = [
+  "Explain your artificial gravity project to someone who knows nothing about space, in one minute.",
+  "Why do you want to study engineering in the United States?",
+  "Describe your last week in three sentences, out loud.",
+  "What is the hardest thing you have built, and what broke?",
+  "Tell me about a mistake you made and what you changed after it.",
+  "Describe your morning routine without using the word 'then'.",
+  "What would you ask a NASA engineer if you had five minutes?",
+  "Explain what a baseline is to a ten-year-old.",
+  "Tell me about your brother, and why you built Genius.",
+  "What are you reading right now, and why?",
+  "Describe the last time you changed your mind about something.",
+  "What does a good day look like for you?",
+  "Talk about a teacher who changed how you study.",
+  "Describe the dashboard of your app as if I could not see it."
+];
+
+var WORDS = [
+  ["water", "التاء بتتلفظ قريبة من د خفيفة"],
+  ["better", "نفس الحكاية — bedder"],
+  ["butter", "budder"],
+  ["little", "liddle — الـ t خفيفة"],
+  ["city", "سيدي مش سيتي"],
+  ["thirty", "ث في الأول، ت خفيفة في النص"],
+  ["three", "th في الأول، والراء مش ت"],
+  ["world", "صعبة: wer-ld مش وورلد"],
+  ["girl", "gerl — مش جيرل"],
+  ["work", "werrk — الـ o مش أو"],
+  ["first", "ferst — مش فيرست"],
+  ["word", "werd"],
+  ["think", "th مش ت ولا س"],
+  ["this", "th مش ز"],
+  ["usually", "يوجولي — مش يوجواللي"],
+  ["comfortable", "كمف-تر-بل (3 مقاطع)"],
+  ["vegetable", "فيج-تبل (3 مقاطع)"],
+  ["chocolate", "تشوك-لت"],
+  ["interesting", "إن-ترس-تنج"],
+  ["February", "فيب-يو-ري"],
+  ["probably", "براب-بلي"],
+  ["asked", "أسكت — مش أسكد"],
+  ["months", "مَنثس — الـ th في الآخر"],
+  ["clothes", "كلوز — الـ th بتختفي تقريبًا"],
+  ["can", "خفيفة: كن"],
+  ["can't", "واضحة: كَنت مع وقفة"],
+  ["rocket", "راكِت — مش روكيت"],
+  ["orbit", "أوربِت"],
+  ["spacecraft", "سبيس-كرافت (stress على سبيس)"],
+  ["engineer", "إن-جِ-نير (stress على الأخير)"]
+];
+
+/* ───────────────────────── helpers ───────────────────────── */
+var $ = function(s){ return document.querySelector(s); };
+var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+var TTS_OK = !!window.speechSynthesis;
+
+function todayKey(d){
+  d = d || new Date();
+  var m = ('0'+(d.getMonth()+1)).slice(-2), dd = ('0'+d.getDate()).slice(-2);
+  return d.getFullYear()+'-'+m+'-'+dd;
+}
+function dayShift(n){ var d = new Date(); d.setDate(d.getDate()+n); return todayKey(d); }
+function fmtMin(sec){ return Math.round(sec/60); }
+function toast(msg){
+  var el = $('#toast'); el.textContent = msg; el.classList.add('on');
+  clearTimeout(toast._t); toast._t = setTimeout(function(){ el.classList.remove('on'); }, 2600);
+}
+function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+
+/* ───────────────────────── storage ───────────────────────── */
+var KEY = 'echo.v1';
+var DB = (function(){
+  var base = {v:1, days:{}, best:{}, history:[], words:{}, settings:{rate:0.95, voice:'', level:0}};
+  try{
+    var raw = localStorage.getItem(KEY);
+    if(raw){
+      var d = JSON.parse(raw);
+      if(d && d.v === 1){
+        base.days = d.days || {}; base.best = d.best || {}; base.history = d.history || [];
+        base.words = d.words || {};
+        base.settings = Object.assign(base.settings, d.settings || {});
+      }
+    }
+  }catch(e){}
+  return base;
+})();
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(DB)); }catch(e){} }
+function day(k){
+  k = k || todayKey();
+  if(!DB.days[k]) DB.days[k] = {sec:0, tries:0, sum:0, spoken:0, typed:0};
+  return DB.days[k];
+}
+function addActivity(sec, score, kind){
+  var d = day();
+  d.sec += Math.max(0, Math.round(sec));
+  d.tries += 1;
+  if(typeof score === 'number'){ d.sum += score; }
+  if(kind === 'spoken') d.spoken += 1;
+  if(kind === 'typed') d.typed += 1;
+  save(); renderHud();
+}
+function streak(){
+  var n = 0, i = 0;
+  if(!DB.days[todayKey()] || !DB.days[todayKey()].tries) i = 1; /* today empty: start counting yesterday */
+  for(; i < 400; i++){
+    var k = dayShift(-i), d = DB.days[k];
+    if(d && d.tries > 0) n++; else break;
+  }
+  return n;
+}
+function todayMin(){ var d = DB.days[todayKey()]; return d ? Math.round(d.sec/60) : 0; }
+
+/* ───────────────────────── speech out ───────────────────────── */
+var voices = [];
+var chosenVoice = null;
+function loadVoices(){
+  if(!TTS_OK) return;
+  voices = window.speechSynthesis.getVoices() || [];
+  var us = voices.filter(function(v){ return /^en[-_]US$/i.test(v.lang); });
+  if(!us.length) us = voices.filter(function(v){ return /^en/i.test(v.lang); });
+  var prefer = /(google us english|samantha|aria|jenny|guy|ava|allison|nathan|alex|zira|natural)/i;
+  chosenVoice = null;
+  if(DB.settings.voice){
+    chosenVoice = us.filter(function(v){ return v.voiceURI === DB.settings.voice; })[0] || null;
+  }
+  if(!chosenVoice){
+    for(var i=0;i<us.length;i++){ if(prefer.test(us[i].name)){ chosenVoice = us[i]; break; } }
+  }
+  if(!chosenVoice) chosenVoice = us[0] || null;
+  if(document.getElementById('voiceSel')) fillVoices();
+}
+if(TTS_OK){
+  loadVoices();
+  window.speechSynthesis.onvoiceschanged = loadVoices;
+}
+function speak(text, rate){
+  if(!TTS_OK){ toast('المتصفح مش بيدعم النطق'); return; }
+  try{
+    window.speechSynthesis.cancel();
+    var u = new SpeechSynthesisUtterance(String(text));
+    u.lang = 'en-US';
+    u.rate = rate || DB.settings.rate || 0.95;
+    u.pitch = 1;
+    if(chosenVoice) u.voice = chosenVoice;
+    window.speechSynthesis.speak(u);
+  }catch(e){ toast('مش قادر أشغّل الصوت'); }
+}
+
+/* ───────────────────────── text compare ───────────────────────── */
+function toks(s){
+  return String(s||'').toLowerCase()
+    .replace(/[’']/g,'')
+    .replace(/[^a-z0-9 ]+/g,' ')
+    .replace(/\s+/g,' ')
+    .trim().split(' ').filter(Boolean);
+}
+function lev(a,b){
+  a=String(a); b=String(b);
+  var m=a.length, n=b.length, i, j, prev=[], cur=[];
+  if(Math.abs(m-n) > 2) return 9;
+  for(j=0;j<=n;j++) prev[j]=j;
+  for(i=1;i<=m;i++){
+    cur=[i];
+    for(j=1;j<=n;j++){
+      cur[j] = Math.min(prev[j]+1, cur[j-1]+1, prev[j-1] + (a[i-1]===b[j-1]?0:1));
+    }
+    prev = cur;
+  }
+  return prev[n];
+}
+function align(target, heard){
+  var a = toks(target), b = toks(heard);
+  var n = a.length, m = b.length, i, j;
+  var dp = [];
+  for(i=0;i<=n;i++){ dp.push(new Int16Array(m+1)); }
+  for(i=n-1;i>=0;i--){
+    for(j=m-1;j>=0;j--){
+      dp[i][j] = (a[i]===b[j]) ? dp[i+1][j+1]+1 : Math.max(dp[i+1][j], dp[i][j+1]);
+    }
+  }
+  var out = [], x=0, y=0;
+  while(x<n && y<m){
+    if(a[x]===b[y]){ out.push({t:a[x], s:'ok'}); x++; y++; }
+    else if(dp[x+1][y] >= dp[x][y+1]){ out.push({t:a[x], s:'miss'}); x++; }
+    else { out.push({t:b[y], s:'extra'}); y++; }
+  }
+  while(x<n){ out.push({t:a[x++], s:'miss'}); }
+  while(y<m){ out.push({t:b[y++], s:'extra'}); }
+  /* a miss next to a similar-sounding extra becomes "near" */
+  for(i=0;i<out.length-1;i++){
+    var p = out[i], q = out[i+1];
+    if(p.s==='miss' && q.s==='extra' && lev(p.t,q.t) <= 2){ p.s='near'; p.alt=q.t; q.s='used'; }
+    else if(p.s==='extra' && q.s==='miss' && lev(p.t,q.t) <= 2){ q.s='near'; q.alt=p.t; p.s='used'; }
+  }
+  return out.filter(function(o){ return o.s !== 'used'; });
+}
+var FILLERS = ['um','uh','erm','er','ah','like','actually','basically','okay','so'];
+function countFillers(text){
+  var t = ' '+String(text||'').toLowerCase().replace(/[^a-z' ]+/g,' ')+' ';
+  var hits = {}, total = 0, k;
+  for(k=0;k<FILLERS.length;k++){
+    var f = FILLERS[k];
+    var re = new RegExp('\\b'+f+'\\b','g');
+    var c = (t.match(re)||[]).length;
+    if(c){ hits[f] = c; total += c; }
+  }
+  var yk = (t.match(/\byou know\b/g)||[]).length;
+  if(yk){ hits['you know'] = yk; total += yk; }
+  return {total: total, hits: hits};
+}
+function verdict(score){
+  if(score >= 92) return ['var(--acc2)', 'مطابق تقريبًا. جرّب السرعة الطبيعية من غير ما تبطّأ.'];
+  if(score >= 75) return ['var(--warn)', 'واضح. الكلمات الحمراء دي اللي محتاجة تتدرب عليها.'];
+  return ['var(--bad)', 'نص الجملة ضاع. اسمعها تاني وجرّب تقطعها لنصين.'];
+}
+
+/* ───────────────────────── audio meter (pauses) ───────────────────────── */
+var meter = {ac:null, stream:null, raf:null, pauses:0, silentSince:0, spoke:false, longest:0};
+function meterStart(){
+  meter.pauses = 0; meter.silentSince = 0; meter.spoke = false; meter.longest = 0;
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+  navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
+    meter.stream = stream;
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if(!AC) return;
+    meter.ac = new AC();
+    var src = meter.ac.createMediaStreamSource(stream);
+    var an = meter.ac.createAnalyser();
+    an.fftSize = 1024;
+    src.connect(an);
+    var buf = new Float32Array(an.fftSize);
+    var loop = function(){
+      if(!meter.stream) return;
+      an.getFloatTimeDomainData(buf);
+      var sum = 0, i;
+      for(i=0;i<buf.length;i++) sum += buf[i]*buf[i];
+      var rms = Math.sqrt(sum/buf.length);
+      var now = performance.now();
+      if(rms > 0.02){
+        meter.spoke = true;
+        if(meter.silentSince){
+          var d = now - meter.silentSince;
+          if(d > 1100) meter.pauses++;
+          if(d > meter.longest) meter.longest = d;
+          meter.silentSince = 0;
+        }
+      } else if(meter.spoke && !meter.silentSince){
+        meter.silentSince = now;
+      }
+      meter.raf = requestAnimationFrame(loop);
+    };
+    loop();
+  }).catch(function(){ /* mic refused: recognition may still run */ });
+}
+function meterStop(){
+  if(meter.raf) cancelAnimationFrame(meter.raf);
+  meter.raf = null;
+  if(meter.stream){ try{ meter.stream.getTracks().forEach(function(t){ t.stop(); }); }catch(e){} }
+  meter.stream = null;
+  if(meter.ac){ try{ meter.ac.close(); }catch(e){} }
+  meter.ac = null;
+}
+function meterDots(el, on){
+  if(!el) return;
+  if(!on){ el.innerHTML = ''; return; }
+  var html = '';
+  for(var i=0;i<14;i++) html += '<i></i>';
+  el.innerHTML = html;
+  var bars = el.querySelectorAll('i');
+  var tick = function(){
+    if(!meter.stream){ return; }
+    for(var i=0;i<bars.length;i++){
+      bars[i].style.height = (5 + Math.random()*20) + 'px';
+    }
+    requestAnimationFrame(tick);
+  };
+  tick();
+}
+
+/* ───────────────────────── recognition ───────────────────────── */
+var rec = null, recActive = false, recManual = false, recFinal = '', recMode = null, recStart = 0, recDone = false;
+var recHandlers = null;
+
+function listening(){
+  return recActive;
+}
+function startListening(mode, onText){
+  if(!SR){
+    toast('المتصفح ده مش بيدعم التعرف على الكلام. استخدم Chrome، أو اكتب اللي سمعته.');
+    return false;
+  }
+  if(recActive) return false;
+  recFinal = ''; recMode = mode; recManual = false; recDone = false; recStart = Date.now();
+  recHandlers = {onText: onText};
+  try{ rec = new SR(); }catch(e){ toast('مش قادر أشغّل المايك'); return false; }
+  rec.lang = 'en-US';
+  rec.continuous = true;
+  rec.interimResults = true;
+  rec.maxAlternatives = 1;
+  rec.onresult = function(e){
+    var interim = '', i;
+    for(i = e.resultIndex; i < e.results.length; i++){
+      var r = e.results[i];
+      if(r.isFinal) recFinal += r[0].transcript + ' ';
+      else interim += r[0].transcript + ' ';
+    }
+    if(recHandlers && recHandlers.onText){
+      recHandlers.onText((recFinal + ' ' + interim).replace(/\s+/g,' ').trim());
+    }
+  };
+  rec.onerror = function(e){
+    var err = e && e.error;
+    if(err === 'not-allowed' || err === 'service-not-allowed'){
+      toast('محتاج إذن الميكروفون من إعدادات المتصفح');
+      recManual = true;
+    } else if(err === 'network'){
+      toast('التعرف على الكلام محتاج إنترنت');
+    } else if(err === 'audio-capture'){
+      toast('مش لاقي ميكروفون');
+      recManual = true;
+    }
+  };
+  rec.onend = function(){
+    if(!recManual && recActive){
+      try{ rec.start(); }catch(e){ recManual = true; finishListening(); }
+    } else {
+      finishListening();
+    }
+  };
+  try{ rec.start(); }catch(e){ toast('مش قادر أبدأ التسجيل'); return false; }
+  recActive = true;
+  meterStart();
+  return true;
+}
+function stopListening(){
+  if(!recActive) return;
+  recManual = true;
+  try{ rec.stop(); }catch(e){ finishListening(); }
+}
+function finishListening(){
+  if(recDone) return;
+  recDone = true;
+  recActive = false;
+  meterStop();
+  var text = recFinal.replace(/\s+/g,' ').trim();
+  var ms = Date.now() - recStart;
+  if(rec.onend) rec.onend = null;
+  if(rec.onresult) rec.onresult = null;
+  if(recMode === 'practice') onPracticeSpoken(text, ms);
+  else if(recMode === 'free') onFreeSpoken(text, ms);
+  else if(recMode === 'word') onWordSpoken(text, ms);
+}
+
+/* ───────────────────────── practice view ───────────────────────── */
+var pool = [], pi = 0, curItem = null;
+
+function buildPool(){
+  var lvl = DB.settings.level || 0;
+  pool = ITEMS.filter(function(it){ return !lvl || it.lvl === lvl; });
+  if(!pool.length) pool = ITEMS.slice();
+  pi = 0;
+}
+function showItem(){
+  curItem = pool[pi];
+  if(!curItem) return;
+  $('#pText').textContent = curItem.t;
+  $('#pTag').textContent = curItem.tag;
+  var best = DB.best[curItem.t];
+  $('#pBest').textContent = best ? ('أفضل نتيجة: ' + best + '%') : '';
+  $('#pResult').hidden = true;
+  $('#pResult').innerHTML = '';
+  $('#pLive').hidden = true;
+  $('#pHeard').textContent = '';
+  $('#pTyping').hidden = true;
+  $('#pInput').value = '';
+  $('#pCounter').textContent = 'جملة ' + (pi+1) + ' من ' + pool.length;
+  setRecBtn(false);
+}
+function setRecBtn(on){
+  var b = $('#btnRec');
+  b.classList.toggle('on', !!on);
+  b.textContent = on ? '⏹ خلّص' : '🎤 اتكلم';
+}
+function onPracticeSpoken(text, ms){
+  setRecBtn(false);
+  meterDots($('#pDots'), false);
+  if(!text){ $('#pLive').hidden = true; toast('مسعتش حاجة — جرّب تاني واتكلم أوضح'); return; }
+  $('#pHeard').textContent = text;
+  var res = scoreIt(curItem.t, text, ms);
+  addActivity(ms/1000, res.score, 'spoken');
+  renderPracticeResult(res, text, ms);
+}
+function scoreIt(target, heard, ms){
+  var ops = align(target, heard);
+  var n = toks(target).length;
+  var ok = 0, near = 0, miss = [], extra = [];
+  ops.forEach(function(o){
+    if(o.s === 'ok') ok++;
+    else if(o.s === 'near'){ near++; miss.push(o.t); }
+    else if(o.s === 'miss'){ miss.push(o.t); }
+    else if(o.s === 'extra'){ extra.push(o.t); }
+  });
+  var score = n ? Math.round(100 * (ok + near*0.5) / n) : 0;
+  var words = toks(heard).length;
+  var sec = Math.max(0.5, (ms||0)/1000);
+  var wpm = Math.round(words / (sec/60));
+  var f = countFillers(heard);
+  return {ops:ops, score:score, ok:ok, near:near, miss:miss, extra:extra, wpm:wpm, words:words,
+          pauses:meter.pauses, longest:Math.round(meter.longest/100)/10, fillers:f, sec:Math.round(sec)};
+}
+function renderPracticeResult(res, heard, ms){
+  var v = verdict(res.score);
+  var html = '';
+  html += '<div class="scorebox">';
+  html += '<div class="ring" style="--p:'+res.score+';--c:'+v[0]+'"><b>'+res.score+'%</b></div>';
+  html += '<div class="metrics">';
+  html += '<div><b>'+res.wpm+'</b> كلمة/دقيقة · <b>'+res.sec+'</b> ثانية</div>';
+  html += '<div><b>'+res.pauses+'</b> وقفة طويلة' + (res.longest ? ' (أطولها '+res.longest+' ث)' : '') + '</div>';
+  html += '<div><b>'+res.fillers.total+'</b> كلمة حشو' + (res.fillers.total ? ' — ' + Object.keys(res.fillers.hits).join(' / ') : '') + '</div>';
+  html += '</div></div>';
+
+  html += '<div class="words">';
+  res.ops.forEach(function(o){
+    if(o.s === 'extra') return;
+    var cls = o.s === 'ok' ? 'ok' : (o.s === 'near' ? 'near' : 'miss');
+    var title = o.s === 'near' ? 'سمعت "'+esc(o.alt||'')+'"' : (o.s === 'miss' ? 'ما اتسمعتش' : '');
+    html += '<span class="w '+cls+'" title="'+title+'">'+esc(o.t)+'</span>';
+  });
+  html += '</div>';
+
+  if(res.extra.length){
+    html += '<div class="extras">كلمات زيادة سمعتها: ' + res.extra.slice(0,12).map(esc).join(' · ') + '</div>';
+  }
+
+  var tips = [];
+  tips.push('<b>'+v[1]+'</b>');
+  var li = [];
+  if(res.wpm && res.wpm < 95) li.push('سرعتك '+res.wpm+' كلمة/دقيقة — الأمريكي الواضح بين 110 و150. جرّب تقرأها بصوت عالي قبل التسجيل.');
+  if(res.wpm > 175) li.push('سرعتك '+res.wpm+' — أسرع من الطبيعي. الاستراحة القصيرة بتخلي الكلام أوضح.');
+  if(res.pauses >= 3) li.push('وقفت '+res.pauses+' مرات. خد نفس في نص الجملة بدل ما تقطع كل شوية.');
+  if(res.miss.length){
+    li.push('كلمات ناقصة: ' + res.miss.slice(0,8).map(function(w){ return '<span dir="ltr">'+esc(w)+'</span>'; }).join('، '));
+  }
+  if(res.fillers.total >= 3) li.push('قلّل الحشو ("um" و"like") — السكوت ثانية أنضف منهم.');
+  if(res.score >= 92 && res.wpm >= 100 && res.wpm <= 165) li.push('السرعة والدقة الاتنين تمام. كرّرها بكرة عشان تثبت.');
+  if(li.length) tips.push('<ul><li>'+li.join('</li><li>')+'</li></ul>');
+
+  html += '<div class="tip">'+tips.join('')+'</div>';
+  html += '<div class="row" style="margin-top:10px">';
+  html += '<button class="btn sm" id="btnReplay">🔊 اسمعها تاني</button>';
+  html += '<button class="btn sm primary" id="btnAgain">🎤 جرّب تاني</button>';
+  html += '<button class="btn sm" id="btnGoNext">التالي ←</button>';
+  html += '</div>';
+
+  var box = $('#pResult');
+  box.innerHTML = html;
+  box.hidden = false;
+  $('#pLive').hidden = true;
+
+  var best = DB.best[curItem.t] || 0;
+  if(res.score > best){ DB.best[curItem.t] = res.score; save(); }
+  $('#pBest').textContent = 'أفضل نتيجة: ' + DB.best[curItem.t] + '%';
+
+  $('#btnReplay').onclick = function(){ speak(curItem.t, DB.settings.rate); };
+  $('#btnAgain').onclick = function(){ box.hidden = true; startPracticeRec(); };
+  $('#btnGoNext').onclick = nextItem;
+}
+function startPracticeRec(){
+  if(!SR){ $('#pTyping').hidden = false; $('#pInput').focus(); toast('مفيش تعرف على الكلام — اكتب اللي سمعته'); return; }
+  $('#pResult').hidden = true;
+  $('#pLive').hidden = false;
+  $('#pHeard').textContent = '';
+  meterDots($('#pDots'), true);
+  if(startListening('practice', function(t){ $('#pHeard').textContent = t; })){
+    setRecBtn(true);
+  } else {
+    meterDots($('#pDots'), false);
+    $('#pLive').hidden = true;
+  }
+}
+function nextItem(){ pi = (pi + 1) % pool.length; showItem(); }
+function prevItem(){ pi = (pi - 1 + pool.length) % pool.length; showItem(); }
+
+/* ───────────────────────── free talk ───────────────────────── */
+var fIdx = 0, fTimer = null, fSec = 0;
+function showPrompt(){
+  $('#fPrompt').textContent = PROMPTS[fIdx % PROMPTS.length];
+  $('#fResult').hidden = true;
+  $('#fResult').innerHTML = '';
+  $('#fLive').hidden = true;
+  $('#fHeard').textContent = '';
+  $('#fTimer').textContent = '0:00';
+  setFreeBtn(false);
+  fSec = 0;
+}
+function setFreeBtn(on){
+  var b = $('#btnFRec');
+  b.classList.toggle('on', !!on);
+  b.textContent = on ? '⏹ وقف' : '🎤 ابدأ الكلام';
+}
+function startFree(){
+  if(!SR){ toast('التعرف على الكلام مش متاح في المتصفح ده — استخدم Chrome'); return; }
+  $('#fResult').hidden = true;
+  $('#fLive').hidden = false;
+  $('#fHeard').textContent = '';
+  meterDots($('#fDots'), true);
+  fSec = 0;
+  if(!startListening('free', function(t){ $('#fHeard').textContent = t; })){
+    meterDots($('#fDots'), false);
+    return;
+  }
+  setFreeBtn(true);
+  clearInterval(fTimer);
+  fTimer = setInterval(function(){
+    fSec++;
+    $('#fTimer').textContent = Math.floor(fSec/60)+':'+('0'+(fSec%60)).slice(-2);
+    if(fSec >= 120){ stopFree(); }
+  }, 1000);
+}
+function stopFree(){
+  clearInterval(fTimer);
+  fTimer = null;
+  setFreeBtn(false);
+  stopListening();
+}
+function onFreeSpoken(text, ms){
+  meterDots($('#fDots'), false);
+  $('#fLive').hidden = true;
+  if(!text){ toast('مسعتش حاجة — جرّب تاني'); return; }
+  var words = toks(text).length;
+  var sec = Math.max(1, Math.round(ms/1000));
+  $('#fTimer').textContent = Math.floor(sec/60)+':'+('0'+(sec%60)).slice(-2);
+  var wpm = Math.round(words/(sec/60));
+  var f = countFillers(text);
+  var score = null;
+  addActivity(sec, null, 'spoken');
+  DB.history.unshift({d:todayKey(), at:Date.now(), prompt: PROMPTS[fIdx % PROMPTS.length], words: words, wpm: wpm, sec: sec, fillers: f.total});
+  DB.history = DB.history.slice(0, 20);
+  save();
+
+  var li = [];
+  if(wpm < 95) li.push('سرعتك '+wpm+' — جرّب تتكلم أطول شوية من غير ما تبطّأ في الكلام نفسه.');
+  if(wpm > 175) li.push('سريع ('+wpm+'). خد نفس كل جملتين.');
+  if(f.total >= 3) li.push('حشو: ' + Object.keys(f.hits).map(function(k){ return k+' ×'+f.hits[k]; }).join('، '));
+  if(words < 40 && sec > 30) li.push('كلامك قليل بالنسبة للوقت — جرّب تكمل الفكرة بمثال.');
+  if(!li.length) li.push('إيقاع كويس. المحاولة الجاية جرّب تسجل نفس السؤال من غير ما توقف.');
+
+  var html = '';
+  html += '<div class="fstats">';
+  html += '<div><b>'+sec+'</b><span>ثانية</span></div>';
+  html += '<div><b>'+words+'</b><span>كلمة</span></div>';
+  html += '<div><b>'+wpm+'</b><span>كلمة/دقيقة</span></div>';
+  html += '<div><b>'+f.total+'</b><span>حشو</span></div>';
+  html += '</div>';
+  html += '<div class="tiny muted" style="font-size:12px;color:var(--muted);margin-bottom:8px">'+meter.pauses+' وقفة طويلة · اتسجلت في تقدمك</div>';
+  html += '<div class="heard" dir="ltr" style="margin-bottom:10px">'+esc(text)+'</div>';
+  html += '<div class="tip"><b>اللي لاحظته:</b><ul><li>'+li.join('</li><li>')+'</li></ul></div>';
+  var box = $('#fResult');
+  box.innerHTML = html;
+  box.hidden = false;
+  renderFreeHistory();
+}
+function renderFreeHistory(){
+  var box = $('#fHistory');
+  if(!DB.history.length){ box.innerHTML = '<p class="note">لسه مفيش محاولات.</p>'; return; }
+  box.innerHTML = DB.history.slice(0,8).map(function(h){
+    var d = new Date(h.at);
+    var date = ('0'+d.getDate()).slice(-2)+'/'+('0'+(d.getMonth()+1)).slice(-2);
+    return '<div class="hist"><span>'+date+' · '+h.words+' كلمة · '+h.wpm+' ك/د</span><b>'+(h.fillers ? h.fillers+' حشو' : '—')+'</b></div>';
+  }).join('');
+}
+
+/* ───────────────────────── words view ───────────────────────── */
+var wIdx = -1;
+function renderWords(){
+  var g = $('#wGrid');
+  g.innerHTML = WORDS.map(function(w, i){
+    var done = DB.words[w[0]] ? ' done' : '';
+    return '<div class="wcard'+done+'" data-i="'+i+'"><b>'+esc(w[0])+'</b><small>'+esc(w[1])+'</small>'+
+           '<button class="wm" data-i="'+i+'" aria-label="سجّل">🎤</button></div>';
+  }).join('');
+  Array.prototype.forEach.call(g.querySelectorAll('.wcard'), function(el){
+    el.onclick = function(ev){
+      if(ev.target && ev.target.classList && ev.target.classList.contains('wm')) return;
+      speak(WORDS[parseInt(el.dataset.i,10)][0], 0.9);
+    };
+  });
+  Array.prototype.forEach.call(g.querySelectorAll('.wm'), function(btn){
+    btn.onclick = function(ev){
+      ev.stopPropagation();
+      wIdx = parseInt(btn.dataset.i, 10);
+      recordWord();
+    };
+  });
+}
+function recordWord(){
+  if(!SR){ toast('التعرف على الكلام مش متاح — استخدم Chrome'); return; }
+  if(recActive){ stopListening(); return; }
+  if(window.speechSynthesis) window.speechSynthesis.cancel();
+  if(startListening('word', function(){})){
+    toast('قول الكلمة دلوقتي');
+    setTimeout(function(){ if(recActive) stopListening(); }, 3000);
+  }
+}
+function onWordSpoken(text, ms){
+  if(wIdx < 0) return;
+  var w = WORDS[wIdx][0];
+  var heard = toks(text);
+  var target = toks(w);
+  var hit = heard.some(function(x){ return x === target[0] || lev(x, target[0]) <= 1; });
+  addActivity(ms/1000, hit ? 100 : 0, 'spoken');
+  if(hit){
+    DB.words[w] = (DB.words[w] || 0) + 1;
+    save();
+    toast('✓ ' + w + ' — اتسمعت صح');
+    renderWords();
+  } else {
+    toast('سمعت "' + (text || '—') + '" — جرّب تاني وأوضح');
+  }
+}
+
+/* ───────────────────────── progress view ───────────────────────── */
+function fillVoices(){
+  var sel = $('#voiceSel');
+  if(!sel) return;
+  if(!TTS_OK){ sel.innerHTML = '<option>المتصفح مش بيدعم النطق</option>'; return; }
+  var list = voices.filter(function(v){ return /^en/i.test(v.lang); });
+  if(!list.length) list = voices;
+  sel.innerHTML = list.map(function(v){
+    var pick = (chosenVoice && v.voiceURI === chosenVoice.voiceURI) ? ' selected' : '';
+    return '<option value="'+esc(v.voiceURI)+'"'+pick+'>'+esc(v.name)+' — '+esc(v.lang)+'</option>';
+  }).join('') || '<option>مفيش أصوات متاحة</option>';
+  var rr = $('#rateRange');
+  if(rr){ rr.value = DB.settings.rate; $('#rateVal').textContent = Number(DB.settings.rate).toFixed(2); }
+}
+function renderProgress(){
+  fillVoices();
+  $('#sStreak').textContent = streak();
+  var totalSec = 0, tries = 0, sum = 0, n = 0, k;
+  for(k in DB.days){
+    if(!DB.days.hasOwnProperty(k)) continue;
+    var d = DB.days[k];
+    totalSec += d.sec; tries += d.tries;
+    if(d.tries){ sum += d.sum; n += d.tries; }
+  }
+  $('#sMin').textContent = Math.round(totalSec/60);
+  $('#sTries').textContent = tries;
+  $('#sAvg').textContent = n ? Math.round(sum/n) + '%' : '—';
+
+  var bars = '', labels = '', max = 1, i, days = [];
+  for(i = 13; i >= 0; i--){
+    var kk = dayShift(-i), dd = DB.days[kk];
+    var m = dd ? Math.round(dd.sec/60) : 0;
+    days.push({k:kk, m:m});
+    if(m > max) max = m;
+  }
+  days.forEach(function(x){
+    var h = x.m ? Math.max(6, Math.round(86 * x.m / max)) : 3;
+    bars += '<div class="'+(x.m?'on':'')+'" style="height:'+h+'px" title="'+x.m+' دقيقة"></div>';
+    labels += '<span>'+x.k.slice(8)+'</span>';
+  });
+  $('#pBars').innerHTML = bars;
+  $('#pBarLabels').innerHTML = labels;
+
+  var done = Object.keys(DB.best).length;
+  var strong = Object.keys(DB.best).filter(function(t){ return DB.best[t] >= 90; }).length;
+  var wordsDone = Object.keys(DB.words).length;
+  var html = '';
+  html += '<div class="hist"><span>جمل اتتدربت عليها</span><b>'+done+' / '+ITEMS.length+'</b></div>';
+  html += '<div class="hist"><span>جمل وصلت 90% أو أكتر</span><b>'+strong+'</b></div>';
+  html += '<div class="hist"><span>كلمات نطقتها صح</span><b>'+wordsDone+' / '+WORDS.length+'</b></div>';
+  html += '<div class="hist"><span>محاولات النهارده</span><b>'+((DB.days[todayKey()]||{}).tries||0)+'</b></div>';
+  $('#pMastery').innerHTML = html;
+  renderHud();
+}
+function renderHud(){
+  $('#hudStreak').textContent = '🔥 ' + streak();
+  $('#hudMin').textContent = '⏱ ' + todayMin();
+}
+
+/* ───────────────────────── wiring ───────────────────────── */
+function switchView(name){
+  Array.prototype.forEach.call(document.querySelectorAll('.view'), function(v){
+    v.classList.toggle('on', v.id === 'v-' + name);
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('.tab'), function(t){
+    t.classList.toggle('on', t.dataset.view === name);
+  });
+  if(name === 'progress') renderProgress();
+  if(name === 'words') renderWords();
+  if(name === 'free') renderFreeHistory();
+  try{ history.replaceState(null, '', '#' + name); }catch(e){}
+  window.scrollTo(0,0);
+}
+Array.prototype.forEach.call(document.querySelectorAll('.tab'), function(t){
+  t.onclick = function(){ switchView(t.dataset.view); };
+});
+
+$('#btnPlay').onclick = function(){ speak(curItem.t, DB.settings.rate); };
+$('#btnSlow').onclick = function(){ speak(curItem.t, 0.62); };
+$('#btnRec').onclick = function(){
+  if(recActive) stopListening();
+  else startPracticeRec();
+};
+$('#btnType').onclick = function(){
+  var t = $('#pTyping');
+  t.hidden = !t.hidden;
+  if(!t.hidden) $('#pInput').focus();
+};
+$('#btnCheck').onclick = function(){
+  var txt = $('#pInput').value.trim();
+  if(!txt){ toast('اكتب اللي سمعته الأول'); return; }
+  var ms = Math.max(1500, txt.split(/\s+/).length * 400);
+  var res = scoreIt(curItem.t, txt, ms);
+  res.pauses = 0; res.longest = 0; res.fillers = {total:0, hits:{}};
+  addActivity(0, res.score, 'typed');
+  renderPracticeResult(res, txt, ms);
+};
+$('#btnNext').onclick = nextItem;
+$('#btnPrev').onclick = prevItem;
+Array.prototype.forEach.call(document.querySelectorAll('#levelChips .chip'), function(c){
+  c.onclick = function(){
+    Array.prototype.forEach.call(document.querySelectorAll('#levelChips .chip'), function(x){ x.classList.remove('on'); });
+    c.classList.add('on');
+    DB.settings.level = parseInt(c.dataset.lvl, 10) || 0;
+    save(); buildPool(); showItem();
+  };
+});
+
+$('#btnFPrompt').onclick = function(){ speak($('#fPrompt').textContent, DB.settings.rate); };
+$('#btnFNext').onclick = function(){ fIdx = (fIdx + 1) % PROMPTS.length; showPrompt(); };
+$('#btnFRec').onclick = function(){
+  if(recActive) stopFree();
+  else startFree();
+};
+
+$('#voiceSel').onchange = function(){
+  var uri = this.value, i;
+  for(i=0;i<voices.length;i++){ if(voices[i].voiceURI === uri){ chosenVoice = voices[i]; break; } }
+  DB.settings.voice = uri;
+  save();
+  speak('This is how I will read the sentences.', DB.settings.rate);
+};
+$('#rateRange').oninput = function(){
+  DB.settings.rate = parseFloat(this.value);
+  $('#rateVal').textContent = Number(DB.settings.rate).toFixed(2);
+  save();
+};
+$('#btnTestVoice').onclick = function(){
+  speak('Water, better, little, thirty-three, and the world.', DB.settings.rate);
+};
+$('#btnCopy').onclick = function(){
+  var d = DB.days[todayKey()] || {sec:0, tries:0, sum:0};
+  var avg = d.tries ? Math.round(d.sum/d.tries) + '%' : '—';
+  var txt = 'Echo — ' + todayKey() + '\n' +
+            Math.round(d.sec/60) + ' دقيقة كلام · ' + d.tries + ' محاولة · متوسط ' + avg + '\n' +
+            'أفضل جمل: ' + (Object.keys(DB.best).length ? Object.keys(DB.best).slice(0,3).join(' | ') : '—');
+  var done = function(){ toast('اتنسخ — الصقه في ملاحظات جينيس'); };
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).then(done).catch(function(){ toast('مش قادر أنسخ'); });
+  } else {
+    var ta = document.createElement('textarea');
+    ta.value = txt; document.body.appendChild(ta); ta.select();
+    try{ document.execCommand('copy'); done(); }catch(e){ toast('مش قادر أنسخ'); }
+    document.body.removeChild(ta);
+  }
+};
+$('#btnReset').onclick = function(){
+  if(!confirm('هتمسح كل التقدم في Echo. متأكد؟')) return;
+  DB.days = {}; DB.best = {}; DB.history = []; DB.words = {};
+  save(); renderProgress(); toast('اتمسح');
+};
+
+/* support banner */
+(function checkSupport(){
+  var ua = navigator.userAgent || '';
+  var inApp = /(Telegram|WhatsApp|FBAN|FBAV|Instagram|Line\/)/i.test(ua);
+  var b = $('#banner');
+  if(inApp){
+    b.innerHTML = 'افتح الرابط ده في <b>Chrome</b> عشان المايك يشتغل — المتصفح اللي جوه تطبيق المحادثة مش بيدعم التعرف على الكلام.';
+    b.classList.add('on');
+  } else if(!SR){
+    b.innerHTML = 'المتصفح ده مش بيدعم التعرف على الكلام، فالكلام الحر مش هيشتغل. وضع <b>⌨️ اكتب</b> شغال عادي، وباقي التدريب بالصوت شغال.';
+    b.classList.add('on');
+  } else if(!TTS_OK){
+    b.innerHTML = 'المتصفح مش بيدعم النطق بالصوت.';
+    b.classList.add('on');
+  }
+})();
+
+/* boot */
+buildPool();
+showItem();
+renderHud();
+showPrompt();
+renderFreeHistory();
+(function deepLink(){
+  var h = (location.hash || '').replace('#','');
+  if(h && document.getElementById('v-' + h)) switchView(h);
+})();
+document.addEventListener('visibilitychange', function(){
+  if(document.hidden && recActive) stopListening();
+});
+window.addEventListener('pagehide', function(){ if(recActive) stopListening(); });
+
+})();
+</script>
+</body>
+</html>
