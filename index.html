@@ -2012,6 +2012,55 @@ function onMicTest(text, ms){
   };
 })();
 
+/* ── speak(): never get stuck on a voice the device refuses ── */
+var badVoice = (DB.settings && DB.settings.badVoice) || {};
+function speak(text, rate, cb){
+  if(!TTS_OK){ toast('المتصفح مش بيدعم النطق'); return; }
+  if(!window.speechSynthesis.getVoices().length){
+    toast('مفيش صوت مثبّت على الجهاز — نزّل Google Text-to-Speech من الإعدادات');
+    return;
+  }
+  var body = String(text), r = rate || DB.settings.rate || 0.95;
+  var v = chosenVoice;
+  if(v && badVoice[v.voiceURI]) v = null;
+  function utter(voice){
+    var u = new SpeechSynthesisUtterance(body);
+    u.lang = 'en-US'; u.rate = r; u.pitch = 1;
+    if(voice) u.voice = voice;
+    if(cb) u.onboundary = cb.b;
+    return u;
+  }
+  try{
+    window.speechSynthesis.cancel();
+    var u = utter(v), retried = false;
+    u.onend = function(e){ if(cb && cb.e) cb.e(e); };
+    u.onerror = function(e){
+      var err = (e && e.error) || '';
+      if(err === 'not-allowed'){
+        toast('المتصفح رفض يشغّل الصوت — دوس على الشاشة تاني');
+        if(cb && cb.e) cb.e(e);
+        return;
+      }
+      if(v && !retried && (err === 'synthesis-failed' || err === 'voice-unavailable' || err === 'audio-busy')){
+        retried = true;
+        badVoice[v.voiceURI] = 1;
+        DB.settings.badVoice = DB.settings.badVoice || {};
+        DB.settings.badVoice[v.voiceURI] = 1;
+        save();
+        try{
+          var u2 = utter(null);
+          u2.onend = function(ev){ if(cb && cb.e) cb.e(ev); };
+          window.speechSynthesis.speak(u2);
+          toast('الصوت اللي مختاره مش راضي يشتغل — بستخدم الصوت الافتراضي');
+          return;
+        }catch(e2){}
+      }
+      if(cb && cb.e) cb.e(e);
+    };
+    window.speechSynthesis.speak(u);
+  }catch(e){ toast('مش قادر أشغّل الصوت'); }
+}
+
 /* boot */
 applyTheme();
 buildPool();
