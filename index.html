@@ -731,7 +731,12 @@ function speak(text, rate, cb){
     u.onend = function(e){ if(cb && cb.e) cb.e(e); };
     u.onerror = function(e){
       var err = (e && e.error) || '';
-      if(!tried && chosenVoice && err !== 'interrupted' && err !== 'canceled'){
+      if(err === 'not-allowed'){
+        toast('المتصفح رفض يشغّل الصوت — دوس على الشاشة تاني');
+        if(cb && cb.e) cb.e(e);
+        return;
+      }
+      if(!tried && chosenVoice && (err === 'synthesis-failed' || err === 'voice-unavailable' || err === 'audio-busy')){
         tried = true;
         try{
           var u2 = new SpeechSynthesisUtterance(body);
