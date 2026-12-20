@@ -699,6 +699,7 @@ function loadVoices(){
   voices = window.speechSynthesis.getVoices() || [];
   var us = voices.filter(function(v){ return /^en[-_]US$/i.test(v.lang); });
   if(!us.length) us = voices.filter(function(v){ return /^en/i.test(v.lang); });
+  us = us.slice().sort(function(a, b){ return (b.localService ? 1 : 0) - (a.localService ? 1 : 0); });
   var prefer = /(google us english|samantha|aria|jenny|guy|ava|allison|nathan|alex|zira|natural)/i;
   chosenVoice = null;
   if(DB.settings.voice){
@@ -716,14 +717,34 @@ if(TTS_OK){
 }
 function speak(text, rate, cb){
   if(!TTS_OK){ toast('المتصفح مش بيدعم النطق'); return; }
+  var body = String(text);
+  var r = rate || DB.settings.rate || 0.95;
   try{
     window.speechSynthesis.cancel();
-    var u = new SpeechSynthesisUtterance(String(text));
+    var tried = false;
+    var u = new SpeechSynthesisUtterance(body);
     u.lang = 'en-US';
-    u.rate = rate || DB.settings.rate || 0.95;
+    u.rate = r;
     u.pitch = 1;
     if(chosenVoice) u.voice = chosenVoice;
-    if(cb){ u.onboundary = cb.b; u.onend = u.onerror = cb.e; }
+    if(cb) u.onboundary = cb.b;
+    u.onend = function(e){ if(cb && cb.e) cb.e(e); };
+    u.onerror = function(e){
+      var err = (e && e.error) || '';
+      if(!tried && chosenVoice && err !== 'interrupted' && err !== 'canceled'){
+        tried = true;
+        try{
+          var u2 = new SpeechSynthesisUtterance(body);
+          u2.lang = 'en-US'; u2.rate = r; u2.pitch = 1;
+          if(cb) u2.onboundary = cb.b;
+          u2.onend = function(ev){ if(cb && cb.e) cb.e(ev); };
+          window.speechSynthesis.speak(u2);
+          toast('الصوت اللي مختاره مش راضي يشتغل — بستخدم الصوت الافتراضي');
+          return;
+        }catch(e2){}
+      }
+      if(cb && cb.e) cb.e(e);
+    };
     window.speechSynthesis.speak(u);
   }catch(e){ toast('مش قادر أشغّل الصوت'); }
 }
@@ -1793,14 +1814,18 @@ function aiClear(){
   DB.aiChat = []; save(); aiRender(); toast('اتمسحت');
 }
 
-/* ── daily term card (worker /card, with an offline fallback) ── */
-var TERM_URL = AI_URL + 'card';
+/* ── daily term card: local word list first, AI fills the pronunciation note ── */
 var termBusy = false, termCur = null, termTried = false;
 
 function termLocal(){
-  var i = Math.floor(Math.random() * WORDS.length);
-  var w = WORDS[i];
-  return {term: w[0], definition: w[1], question: '', answer: '', subject: '', local: true};
+  var w = WORDS[Math.floor(Math.random() * WORDS.length)];
+  return {term: w[0], say: w[1], tip: '', use: '', date: todayKey(), local: true};
+}
+function termPickWord(){
+  var used = (DB.terms || []).slice(-12).map(function(c){ return (c.term || '').toLowerCase(); });
+  var pool = WORDS.filter(function(w){ return used.indexOf(String(w[0]).toLowerCase()) < 0; });
+  if(!pool.length) pool = WORDS;
+  return String(pool[Math.floor(Math.random() * pool.length)][0]);
 }
 function termsRender(){
   var word = document.getElementById('termWord');
@@ -1809,70 +1834,76 @@ function termsRender(){
   var today = todayKey();
   var cur = list.filter(function(c){ return c.date === today; })[0];
   if(!cur){
-    if(list.length){ cur = list[list.length - 1]; }
-    else { cur = termLocal(); cur.date = today; DB.terms = [cur]; save(); }
+    cur = termLocal();
+    DB.terms = list.concat([cur]);
+    if(DB.terms.length > 40) DB.terms = DB.terms.slice(-40);
+    save();
   }
   termCur = cur;
   word.textContent = cur.term || '—';
   var def = document.getElementById('termDef');
-  if(def) def.textContent = cur.definition || '';
+  if(def){
+    def.innerHTML = cur.say ? ('نطقها: <b>' + esc(cur.say) + '</b>') : 'دوس اسمعه وكرّره.';
+  }
   var q = document.getElementById('termQ');
-  if(q) q.textContent = cur.question ? ('س: ' + cur.question) : '';
+  if(q){
+    var lines = [];
+    if(cur.tip) lines.push('<b>قاعدة:</b> ' + esc(cur.tip));
+    if(cur.use) lines.push('<span dir="ltr" style="display:inline-block;text-align:left">' + esc(cur.use) + '</span>');
+    q.innerHTML = lines.join('<br>');
+  }
   var dt = document.getElementById('termDate');
   if(dt) dt.textContent = cur.date || '';
   var tag = document.getElementById('termTag');
-  if(tag) tag.textContent = cur.local ? 'كارت محلي' : 'مصطلح اليوم';
+  if(tag) tag.textContent = cur.local ? 'كارت سريع' : 'كارت اليوم';
   var res = document.getElementById('termRes');
   if(res){ res.hidden = true; res.innerHTML = ''; }
   var hist = document.getElementById('termHist');
   if(hist){
-    var prev = list.slice(-8).reverse().filter(function(c){ return c.term; });
+    var prev = (DB.terms || []).slice(-9).reverse().filter(function(c){ return c.term; });
     hist.innerHTML = prev.length ? prev.map(function(c){
       return '<div class="hist"><span dir="ltr" style="text-align:left">' + esc(c.term) + '</span><b>' + esc((c.date || '').slice(5)) + '</b></div>';
     }).join('') : '<p class="note">لسه مفيش.</p>';
   }
-  if(!termTried && (!cur.definition || cur.local)){ termTried = true; termFetch(); }
+  if(!termTried && cur.local){ termTried = true; termFetch(); }
 }
 function termFetch(){
-  if(termBusy) return;
+  if(termBusy || !termCur) return;
   termBusy = true;
-  var list = DB.terms || [];
-  var avoid = list.slice(-20).map(function(c){ return c.term; }).filter(Boolean);
-  var pick = WORDS[Math.floor(Math.random() * WORDS.length)][0];
-  var body = {avoid: avoid, term: pick};
+  var w = termCur.term;
+  var prompt = 'اديني كارت نطق للكلمة الإنجليزية: ' + w + '. اكتب بالشكل ده بالظبط من غير أي كلام تاني:' +
+    '\nWORD: ' + w + '\nSAY: نطقها بحروف عربية\nTIP: قاعدة نطق قصيرة\nUSE: جملة إنجليزية قصيرة فيها الكلمة';
   var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
-  var to = setTimeout(function(){ try{ if(ctrl) ctrl.abort(); }catch(e){} }, 30000);
-  fetch(TERM_URL, {
+  var to = setTimeout(function(){ try{ if(ctrl) ctrl.abort(); }catch(e){} }, 25000);
+  fetch(AI_URL, {
     method: 'POST', headers: {'Content-Type':'application/json'},
-    body: JSON.stringify(body), signal: ctrl ? ctrl.signal : undefined
+    body: JSON.stringify({messages:[{role:'user', text:prompt}], context:{subjects:[], subject:'', lesson:''}}),
+    signal: ctrl ? ctrl.signal : undefined
   }).then(function(r){ clearTimeout(to); return r.text().then(function(t){ return {ok:r.ok, body:t}; }); })
     .then(function(res){
-      if(!res.ok) throw new Error('card ' + res.status);
+      if(!res.ok) throw new Error('http ' + res.ok);
       var j = JSON.parse(res.body);
-      var k = j && j.card;
-      if(!k || !k.term) throw new Error('empty card');
-      var card = {
-        term: String(k.term).slice(0, 80),
-        definition: String(k.definition || '').slice(0, 600),
-        question: String(k.question || '').slice(0, 200),
-        answer: String(k.answer || '').slice(0, 300),
-        subject: String(k.subject || '').slice(0, 40),
-        date: todayKey()
-      };
-      DB.terms = (DB.terms || []).filter(function(c){ return c.date !== todayKey(); });
-      DB.terms.push(card);
-      if(DB.terms.length > 40) DB.terms = DB.terms.slice(-40);
-      save(); termBusy = false;
+      var ans = String((j && j.answer) || '');
+      if(!ans) throw new Error('empty');
+      function grab(label){
+        var m = ans.match(new RegExp(label + '\\s*:\\s*(.+)'));
+        return m ? m[1].trim().replace(/^["']|["']$/g, '') : '';
+      }
+      var say = grab('SAY'), tip = grab('TIP'), use = grab('USE');
+      if(!say && !tip && !use) throw new Error('unparsed');
+      var list = (DB.terms || []).map(function(c){
+        if(c.date === todayKey() && c.term === w){
+          return {term: w, say: say || c.say, tip: tip, use: use, date: c.date, local: false};
+        }
+        return c;
+      });
+      DB.terms = list;
+      save();
+      termBusy = false;
       termsRender();
     })
     .catch(function(){
       termBusy = false;
-      var cur = DB.terms && DB.terms[DB.terms.length - 1];
-      if(!cur || !cur.term){
-        DB.terms = [termLocal()];
-        DB.terms[0].date = todayKey();
-        save(); termsRender();
-      }
     });
 }
 function termSay(){ if(termCur && termCur.term) speak(termCur.term, 0.9); }
@@ -1967,11 +1998,12 @@ function onMicTest(text, ms){
   if(rec) rec.onclick = termRec;
   var tn = document.getElementById('termNew');
   if(tn) tn.onclick = function(){
-    var cur = DB.terms && DB.terms[DB.terms.length - 1];
-    if(cur) cur.date = 'old-' + Date.now();
+    var list = DB.terms || [];
+    for(var i = 0; i < list.length; i++){ if(list[i].date === todayKey()) list[i].date = 'x' + i; }
+    DB.terms = list;
     save();
+    termTried = true;
     termsRender();
-    termFetch();
   };
 })();
 
