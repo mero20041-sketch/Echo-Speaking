@@ -940,7 +940,7 @@ function startListening(mode, onText){
   try{ meterStop(); }catch(e){}
   recFinal = ''; recConf = []; recWords = []; recFirst = 0; recMode = mode;
   recManual = false; recDone = false; recStart = Date.now();
-  recEvents = []; recLastResult = 0; recGotFinal = false; recLastChunk = '';
+  recEvents = []; recLastResult = 0; recGotFinal = false; recLastChunk = ''; recNoMatch = 0; recFallback = false;
   meter.pauses = 0; meter.longest = 0; meter.url = null;
   recHandlers = {onText: onText};
   recTarget = mode === 'practice' && curItem ? curItem.t : (mode === 'role' ? rTarget : '');
@@ -954,7 +954,19 @@ function startListening(mode, onText){
   rec.onspeechend = function(){ micLog('speechend'); };
   rec.onaudiostart = function(){ micLog('audiostart'); };
   rec.onaudioend = function(){ micLog('audioend'); };
-  rec.onnomatch = function(){ micLog('nomatch'); };
+  rec.onnomatch = function(){
+    micLog('nomatch#' + (recNoMatch + 1));
+    recNoMatch++;
+    armWatchdog();
+    if(recNoMatch >= 2){
+      toast('تاني مرة مش واضح — هفتحلك وضع التسجيل تقارن بودانك');
+      recFallback = true;
+      recManual = true;
+      try{ if(rec) rec.stop(); }catch(e){}
+    } else {
+      toast('سمعت صوت بس مش كلام واضح — قول الجملة كاملة تاني');
+    }
+  };
   rec.onresult = function(e){
     var interim = '', i, k;
     if(recLastResult){ var gap = Date.now() - recLastResult; if(gap > 1100){ meter.pauses++; if(gap > meter.longest) meter.longest = gap; } }
@@ -966,6 +978,7 @@ function startListening(mode, onText){
         if(chunk && chunk === recLastChunk) continue;
         recLastChunk = chunk;
         recGotFinal = true;
+        recNoMatch = 0;
         recFinal += alt.transcript + ' ';
         if(recMode !== 'free') armGrace();
         recConf.push(alt.confidence || 0);
@@ -1014,7 +1027,7 @@ function startListening(mode, onText){
   armWatchdog();
   return true;
 }
-var recWatch = null, recGrace = null, recEvents = [], recLastResult = 0, recGotFinal = false, recLastChunk = '';
+var recWatch = null, recGrace = null, recEvents = [], recLastResult = 0, recGotFinal = false, recLastChunk = '', recNoMatch = 0, recFallback = false;
 function armGrace(){
   if(recGrace) clearTimeout(recGrace);
   recGrace = setTimeout(function(){
@@ -1061,6 +1074,12 @@ function finishListening(){
   lastClarity = clarity();
   if(rec.onend) rec.onend = null;
   if(rec.onresult) rec.onresult = null;
+  if(recFallback){
+    recFallback = false;
+    micLog('fallback: opening recorder');
+    openRecorder(recMode === 'mictest' ? 'test' : (recMode || 'practice'));
+    return;
+  }
   if(recMode === 'practice') onPracticeSpoken(text, ms);
   else if(recMode === 'free') onFreeSpoken(text, ms);
   else if(recMode === 'word') onWordSpoken(text, ms);
@@ -2171,8 +2190,14 @@ var MIC_SEEN = {};   /* dedupe identical banner lines */
 function uaInfo(){
   var ua = navigator.userAgent || '';
   var ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  var inApp = /(Telegram|WhatsApp|FBAN|FBAV|Instagram|Line\/|MicroMessenger)/i.test(ua);
-  return {ua: ua, ios: ios, inApp: inApp, secure: !!window.isSecureContext, proto: location.protocol};
+  var chrome = /Chrome\/\d+/i.test(ua) || /CriOS\/\d+/i.test(ua);
+  var m = ua.match(/(Telegram|WhatsApp|FBAN|FBAV|Instagram|MicroMessenger|Line\/)/i);
+  var token = m ? m[1] : (/; wv\)/.test(ua) ? 'WebView' : '');
+  /* real Chrome and Chrome-on-Android never carry one of these tokens, so this
+     stays quiet there. It is a hint only: it never turns anything off. */
+  var inApp = !!token;
+  return {ua: ua, ios: ios, chrome: chrome, inApp: inApp, inAppToken: token,
+          secure: !!window.isSecureContext, proto: location.protocol};
 }
 
 function micBanner(msg, raw){
@@ -2385,7 +2410,8 @@ function micDiagnostics(){
   lines.push('secureContext: ' + e.secure + ' (' + e.proto + ')');
   lines.push('mediaDevices: ' + !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia));
   lines.push('MediaRecorder: ' + (window.MediaRecorder ? 'موجود' : 'مش موجود'));
-  lines.push('inAppBrowser: ' + e.inApp);
+  lines.push('inAppBrowser: ' + e.inApp + (e.inAppToken ? ' (' + e.inAppToken + ')' : ''));
+  lines.push('chromeEngine: ' + e.chrome);
   lines.push('ios: ' + e.ios);
   return lines.join('\n');
 }
@@ -2394,8 +2420,8 @@ function micDiagnostics(){
 function micBootStatement(){
   var e = uaInfo();
   if(e.inApp){
-    micBanner('انت جوه متصفح تطبيق. افتح اللينك في Chrome عشان المايك يشتغل.', 'ua=' + e.ua.slice(0, 80));
-    return;
+    micBanner('انت جوه متصفح تطبيق. لو المايك مش شغال، افتح اللينك في Chrome.',
+      'inAppToken=' + e.inAppToken + ' chrome=' + e.chrome + ' ua=' + e.ua.slice(0, 90));
   }
   if(!e.secure && e.proto !== 'file:'){
     micBanner('الصفحة مش على HTTPS — المتصفح مش هيفتح المايك.', 'protocol=' + e.proto);
