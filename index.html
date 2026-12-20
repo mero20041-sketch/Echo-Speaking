@@ -160,6 +160,11 @@ mark{background:var(--ai);color:var(--af);border-radius:4px;padding:0 3px}
 .muted{color:var(--ao)}
 .banner{background:color-mix(in srgb,var(--ag) 16%,var(--bd));border:1px solid color-mix(in srgb,var(--ag) 45%,var(--aj));color:var(--as);border-radius:var(--bb);padding:10px 12px;font-size:12.5px;margin-bottom:12px;display:none}
 .banner.on{display:block}
+.mic-banner{display:flex;gap:8px;align-items:flex-start;background:color-mix(in srgb,var(--ak) 9%,var(--bd));border:1px solid color-mix(in srgb,var(--ak) 38%,var(--aj));border-radius:var(--bb);padding:10px 12px;margin-bottom:12px;font-size:12.5px;color:var(--as)}
+.mic-banner[hidden]{display:none}
+.mb-tx{flex:1;min-width:0;line-height:1.65}
+.mb-raw{display:block;margin-top:4px;font-size:10.5px;color:var(--ao);word-break:break-word}
+.mb-x{background:none;border:0;color:var(--ao);font-size:14px;cursor:pointer;flex:none;padding:0 2px}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--an) + env(safe-area-inset-bottom,0px) + 14px);background:var(--aq);border:1px solid var(--aj);color:var(--as);padding:10px 16px;border-radius:var(--ah);font-size:12.5px;font-weight:800;z-index:950;opacity:0;pointer-events:none;transition:.25s;max-width:88vw;text-align:center;box-shadow:var(--ae)}
 #toast.on{opacity:1}
 select{width:100%;background:var(--av);border:1px solid var(--aj);border-radius:var(--bb);color:var(--as);padding:11px;font:inherit;font-size:14px;font-family:inherit}
@@ -228,6 +233,10 @@ footer{text-align:center;padding:6px 0 20px}
 
 <main class="wrap">
   <div class="banner" id="banner"></div>
+  <div class="mic-banner" id="micBanner" hidden>
+    <div class="mb-tx" id="micBannerTx"></div>
+    <button class="mb-x" id="micBannerX" aria-label="إغلاق">✕</button>
+  </div>
 
   <!-- ═══ PRACTICE ═══ -->
   <section class="view on" id="v-practice">
@@ -484,6 +493,29 @@ footer{text-align:center;padding:6px 0 20px}
   <div class="nav-sheet-box" role="dialog" aria-modal="true" aria-label="كل الأقسام">
     <div class="nav-sheet-head"><div class="nav-sheet-title">كل الأقسام</div><button class="nav-sheet-x" id="navSheetX" aria-label="إغلاق">✕</button></div>
     <div class="nav-sheet-grid" id="navSheetBody"></div>
+  </div>
+</div>
+
+<div class="nav-sheet" id="recSheet" onclick="if(event.target===this)recClose()">
+  <div class="nav-sheet-box" role="dialog" aria-modal="true" aria-label="تسجيل الصوت">
+    <div class="nav-sheet-head"><div class="nav-sheet-title" id="recTitle">سجّل صوتك</div><button class="nav-sheet-x" id="recX" aria-label="إغلاق">✕</button></div>
+    <div id="recSentBox" hidden>
+      <p class="target" id="recSent" dir="ltr" style="font-size:17px;margin:0 0 10px"></p>
+      <div class="row" style="margin-bottom:10px">
+        <button class="btn sm" id="recPlay">🔊 اسمع الجملة</button>
+        <button class="btn sm" id="recSlow">🐢 ببطء</button>
+      </div>
+    </div>
+    <div class="row" style="align-items:center;margin-bottom:8px">
+      <button class="btn primary" id="recBtn">⏺ سجّل</button>
+      <span class="pill" id="recTime">0:00</span>
+    </div>
+    <audio id="recAudio" controls hidden style="width:100%;margin:6px 0"></audio>
+    <p class="note" id="recTip"></p>
+    <div class="chips" id="recWords" dir="ltr" hidden style="flex-wrap:wrap;justify-content:flex-start"></div>
+    <div class="result" id="recResult" hidden></div>
+    <p class="note" id="recErr" hidden dir="ltr" style="text-align:left;color:var(--ak)"></p>
+    <div class="row" style="margin-top:10px"><button class="btn" id="recDone">تم</button></div>
   </div>
 </div>
 
@@ -932,20 +964,23 @@ function startListening(mode, onText){
     }
   };
   rec.onerror = function(e){
-    var err = e && e.error;
-    if(err === 'not-allowed' || err === 'service-not-allowed'){
-      toast('محتاج إذن الميكروفون من إعدادات المتصفح');
-      recManual = true;
-    } else if(err === 'network'){
-      toast('التعرف على الكلام محتاج إنترنت'); recManual = true;
-    } else if(err === 'audio-capture'){
-      if(meterOK){ meterOK = false; meterStop(); toast('المايك مشغول — هعيد المحاولة من غير مقياس الوقفات'); recManual = false; }
-      else { toast('مش لاقي ميكروفون أو مشغول بتطبيق تاني'); recManual = true; }
-    } else if(err === 'network' || err === 'language-not-supported'){
-      recManual = true;
-    } else if(err && err !== 'no-speech' && err !== 'aborted'){
-      toast('مشكلة في المايك: ' + err); recManual = true;
+    var err = (e && e.error) || 'unknown';
+    if(err === 'no-speech'){ toast('مسمعتش صوت — اتكلم أقرب للمايك'); return; }
+    if(err === 'aborted') return;
+    if(err === 'audio-capture' && meterOK){
+      meterOK = false; meterStop();
+      micExplain('busy', 'recognition error: audio-capture (retrying without the level meter)');
+      recManual = false;
+      return;
     }
+    var kind = err === 'not-allowed' ? 'permission'
+      : err === 'service-not-allowed' ? 'service'
+      : err === 'audio-capture' ? 'busy'
+      : err === 'network' ? 'network'
+      : err === 'language-not-supported' ? 'service'
+      : 'other';
+    micExplain(kind, 'recognition error: ' + err);
+    recManual = true;
   };
   rec.onend = function(){
     if(!recManual && recActive){
@@ -1109,7 +1144,7 @@ function renderPracticeResult(res, heard, ms){
   $('#btnGoNext').onclick = nextItem;
 }
 function startPracticeRec(){
-  if(!SR){ $('#pTyping').hidden = false; $('#pInput').focus(); toast('مفيش تعرف على الكلام — اكتب اللي سمعته'); return; }
+  if(!SR){ openRecorder('practice'); return; }
   $('#pResult').hidden = true;
   $('#pLive').hidden = false;
   $('#pHeard').textContent = '';
@@ -1142,7 +1177,7 @@ function setFreeBtn(on){
   b.textContent = on ? '⏹ وقف' : '🎤 ابدأ الكلام';
 }
 function startFree(){
-  if(!SR){ toast('التعرف على الكلام مش متاح في المتصفح ده — استخدم Chrome'); return; }
+  if(!SR){ openRecorder('free'); return; }
   $('#fResult').hidden = true;
   $('#fLive').hidden = false;
   $('#fHeard').textContent = '';
@@ -1247,7 +1282,7 @@ function renderWords(){
   });
 }
 function recordWord(){
-  if(!SR){ toast('التعرف على الكلام مش متاح — استخدم Chrome'); return; }
+  if(!SR){ openRecorder('word'); return; }
   if(recActive){ stopListening(); return; }
   if(window.speechSynthesis) window.speechSynthesis.cancel();
   if(startListening('word', function(){})){
@@ -1572,7 +1607,7 @@ $('#rStart').onclick = function(){ rS = $('#rSel').value; rI = 0; $('#rBox').hid
 $('#rHear').onclick = function(){ if(rS) speak(SCEN[rS].t[rI][0], DB.settings.rate); };
 $('#rRec').onclick = function(){
   if(recActive){ stopListening(); return; }
-  if(!SR){ toast('التعرف على الكلام مش متاح — استخدم Chrome'); return; }
+  if(!SR){ openRecorder('role'); return; }
   if(window.speechSynthesis) window.speechSynthesis.cancel();
   if(startListening('role', function(){})) setRB(true);
 };
@@ -1953,20 +1988,32 @@ function settingsRender(){
   }
 }
 function micTest(){
-  if(!SR){ toast('المتصفح مش بيدعم التعرف على الكلام'); return; }
-  if(recActive){ stopListening(); return; }
   var out = document.getElementById('micOut');
-  if(out) out.textContent = 'بتسمعك… قول أي حاجة بالإنجليزي.';
-  if(startListening('mictest', function(t){ if(out) out.textContent = 'بسمع: ' + t; })){
+  if(out) out.textContent = 'بيانات الجهاز:\n' + micDiagnostics();
+  if(!SR){
+    if(out) out.textContent += '\n\nالنتيجة: التعرف على الكلام مش موجود في المتصفح ده.\n' + (uaInfo().ios ? 'الآيفون بيمنع التعرف على الكلام في كل متصفحاته.' : 'جرّب Chrome.');
+    openRecorder('test');
+    return;
+  }
+  if(navigator.permissions && navigator.permissions.query){
+    navigator.permissions.query({name:'microphone'}).then(function(p){
+      if(out) out.textContent += '\npermission: ' + p.state;
+    }).catch(function(e){
+      if(out) out.textContent += '\npermission: (query not supported: ' + (e && e.name) + ')';
+    });
+  }
+  if(recActive){ stopListening(); return; }
+  if(out) out.textContent += '\n\nبتسمعك ٣ ثواني… قول أي حاجة بالإنجليزي.';
+  if(startListening('mictest', function(t){ if(out) out.textContent = 'raw transcript: "' + t + '"'; })){
     setTimeout(function(){ if(recActive) stopListening(); }, 3200);
   }
 }
 function onMicTest(text, ms){
   var out = document.getElementById('micOut');
-  if(out){
-    out.textContent = text
-      ? ('سمعتك: "' + text + '" — المايك شغال تمام.')
-      : 'مسمعتش حاجة. لو أول مرة، اقبل إذن المايك من فوق، وبعدها جرّب تاني.';
+  if(!out) return;
+  out.textContent = 'raw transcript: ' + (text ? '"' + text + '"' : '(empty)') + '\n' + micDiagnostics();
+  if(!text){
+    micExplain('nospeech', 'recognition returned an empty transcript after ' + Math.round((ms||0)/1000) + 's');
   }
 }
 
@@ -2061,6 +2108,261 @@ function speak(text, rate, cb){
   }catch(e){ toast('مش قادر أشغّل الصوت'); }
 }
 
+/* ═══════════════════ v5: microphone honesty ═══════════════════ */
+
+var REC_ONLY = !SR;
+var MIC_SEEN = {};   /* dedupe identical banner lines */
+
+function uaInfo(){
+  var ua = navigator.userAgent || '';
+  var ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var inApp = /(Telegram|WhatsApp|FBAN|FBAV|Instagram|Line\/|MicroMessenger)/i.test(ua);
+  return {ua: ua, ios: ios, inApp: inApp, secure: !!window.isSecureContext, proto: location.protocol};
+}
+
+function micBanner(msg, raw){
+  var b = document.getElementById('micBanner'), t = document.getElementById('micBannerTx');
+  if(!b || !t) return;
+  var key = msg + '|' + (raw || '');
+  if(MIC_SEEN[key]) return;
+  MIC_SEEN[key] = 1;
+  t.innerHTML = '<b>' + esc(msg) + '</b>' + (raw ? '<span class="mb-raw" dir="ltr">' + esc(raw) + '</span>' : '');
+  b.hidden = false;
+}
+
+/* one place that turns a raw failure into a cause + a next step */
+function micExplain(kind, raw){
+  var e = uaInfo();
+  var msg;
+  if(kind === 'no-api'){
+    msg = e.ios
+      ? 'المتصفح ده (آيفون) مش بيدعم التعرف على الكلام — التطبيق شغال بوضع التسجيل: سجّل، اسمع الجملة الأصلية، وقارن بودانك.'
+      : 'المتصفح ده مش بيدعم التعرف على الكلام — شغّلت وضع التسجيل بدلًا منه.';
+  } else if(kind === 'insecure'){
+    msg = 'الصفحة مش على HTTPS، والمتصفح مش هيفتح المايك. افتح لينك التطبيق الرسمي.';
+  } else if(kind === 'inapp'){
+    msg = 'انت جوه متصفح تطبيق (واتساب/تليجرام). افتح اللينك في Chrome.';
+  } else if(kind === 'permission'){
+    msg = 'إذن المايك مرفوض. من أيقونة القفل جنب العنوان → الأذونات → المايكروفون → اسمح، وبعدها أعد تحميل الصفحة.';
+  } else if(kind === 'nodevice'){
+    msg = 'مفيش ميكروفون متاح للجهاز ده.';
+  } else if(kind === 'busy'){
+    msg = 'المايك مشغول بتطبيق تاني (مكالمة أو تسجيل). اقفل التطبيق التاني وجرّب.';
+  } else if(kind === 'network'){
+    msg = 'التعرف على الكلام محتاج إنترنت، والاتصال قطع. جرّب تاني لما الشبكة ترجع.';
+  } else if(kind === 'nospeech'){
+    msg = 'مسمعتش صوت. اتكلم أقرب للمايك، وبعد ما تدوس زرار التسجيل استنى ثانية قبل ما تتكلم.';
+  } else if(kind === 'notallowed-tts'){
+    msg = 'المتصفح رفض يشغّل الصوت — دوس على الشاشة تاني.';
+  } else if(kind === 'service'){
+    msg = 'المتصفح مش مسموح له يستخدم خدمة التعرف على الكلام. جرّب Chrome من بره التطبيق.';
+  } else {
+    msg = 'حصلت مشكلة في المايك.';
+  }
+  micBanner(msg, raw);
+  return msg;
+}
+function micErrName(err){
+  var n = (err && (err.name || err.error)) || '';
+  if(/NotAllowed|Permission/i.test(n)) return 'permission';
+  if(/NotFound|DevicesNotFound/i.test(n)) return 'nodevice';
+  if(/NotReadable|TrackStart|Abort/i.test(n)) return 'busy';
+  if(/Overconstrained/i.test(n)) return 'nodevice';
+  if(/Security/i.test(n)) return 'insecure';
+  return '';
+}
+
+/* ── recorder: works everywhere, no recognition needed ── */
+var R2 = {mr:null, stream:null, chunks:[], url:null, t0:0, tick:null, mode:null, recording:false};
+
+function recSheetEl(id){ return document.getElementById(id); }
+function recSetSentence(txt){
+  var box = recSheetEl('recSentBox'), el = recSheetEl('recSent');
+  if(!box || !el) return;
+  el.textContent = txt || '';
+  box.hidden = !txt;
+}
+function openRecorder(mode){
+  var s = recSheetEl('recSheet');
+  if(!s) return;
+  R2.mode = mode;
+  var sent = '';
+  if(mode === 'practice' && curItem) sent = curItem.t;
+  else if(mode === 'role') sent = rTarget || '';
+  else if(mode === 'term' && termCur) sent = termCur.term || '';
+  else if(mode === 'word' && wIdx >= 0 && WORDS[wIdx]) sent = WORDS[wIdx][0];
+  else if(mode === 'free') sent = (document.getElementById('fPrompt') || {}).textContent || '';
+  recSetSentence(sent);
+  var title = recSheetEl('recTitle');
+  if(title){
+    title.textContent = mode === 'free' ? 'سجّل كلامك الحر'
+      : mode === 'word' ? 'سجّل الكلمة'
+      : mode === 'term' ? 'سجّل المصطلح'
+      : mode === 'test' ? 'اختبار المايك'
+      : 'سجّل صوتك';
+  }
+  var words = recSheetEl('recWords');
+  if(words){
+    if(mode === 'practice' && sent){
+      words.innerHTML = toks(sent).map(function(w){ return '<button class="chip" data-w="' + esc(w) + '" dir="ltr">' + esc(w) + '</button>'; }).join('');
+      words.hidden = false;
+    } else { words.innerHTML = ''; words.hidden = true; }
+  }
+  var tip = recSheetEl('recTip');
+  if(tip){
+    tip.textContent = mode === 'practice'
+      ? 'اسمع الجملة، سجّل نفسك، وبعدها اسمع الجملة وسماعك ورا بعض. الكلمات اللي مش واضحة دوس عليها تحت عشان تتحفظ في كلماتك الضعيفة.'
+      : 'اسمع الجملة (لو فيه)، سجّل نفسك، واسمع التسجيل.';
+  }
+  var res = recSheetEl('recResult');
+  if(res){ res.hidden = true; res.innerHTML = ''; }
+  recReset();
+  s.classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+function recClose(){
+  var s = recSheetEl('recSheet');
+  if(s){ s.classList.remove('open'); }
+  document.body.style.overflow = '';
+  recStop(true);
+  if(R2.url){ try{ URL.revokeObjectURL(R2.url); }catch(e){} R2.url = null; }
+}
+function recReset(){
+  var a = recSheetEl('recAudio');
+  if(a){ a.hidden = true; a.removeAttribute('src'); }
+  var t = recSheetEl('recTime');
+  if(t) t.textContent = '0:00';
+  var b = recSheetEl('recBtn');
+  if(b){ b.textContent = '⏺ سجّل'; b.classList.remove('on'); }
+  var e = recSheetEl('recErr');
+  if(e){ e.hidden = true; e.textContent = ''; }
+  R2.recording = false;
+  if(R2.tick){ clearInterval(R2.tick); R2.tick = null; }
+}
+function recStop(silent){
+  if(R2.mr && R2.mr.state !== 'inactive'){ try{ R2.mr.stop(); }catch(e){} }
+  if(R2.stream){ try{ R2.stream.getTracks().forEach(function(t){ t.stop(); }); }catch(e){} R2.stream = null; }
+  if(R2.tick){ clearInterval(R2.tick); R2.tick = null; }
+  R2.recording = false;
+  var b = recSheetEl('recBtn');
+  if(b && !silent){ b.textContent = '⏺ سجّل تاني'; b.classList.remove('on'); }
+}
+function recToggle(){
+  if(R2.recording){ recStop(); return; }
+  var e = uaInfo();
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    micExplain('nodevice', 'navigator.mediaDevices.getUserMedia is undefined');
+    var eb = recSheetEl('recErr');
+    if(eb){ eb.hidden = false; eb.textContent = 'raw: navigator.mediaDevices.getUserMedia is undefined'; }
+    return;
+  }
+  if(!e.secure){
+    micExplain('insecure', 'protocol=' + e.proto + ' secureContext=false');
+    return;
+  }
+  navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
+    R2.stream = stream;
+    R2.chunks = [];
+    var type = '';
+    try{
+      if(window.MediaRecorder && MediaRecorder.isTypeSupported){
+        if(MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) type = 'audio/webm;codecs=opus';
+        else if(MediaRecorder.isTypeSupported('audio/mp4')) type = 'audio/mp4';
+      }
+    }catch(err){}
+    R2.mr = new MediaRecorder(stream, type ? {mimeType:type} : undefined);
+    R2.mr.ondataavailable = function(ev){ if(ev.data && ev.data.size) R2.chunks.push(ev.data); };
+    R2.mr.onstop = function(){
+      var blob = new Blob(R2.chunks, {type: R2.mr.mimeType || 'audio/webm'});
+      if(R2.url){ try{ URL.revokeObjectURL(R2.url); }catch(err){} }
+      R2.url = URL.createObjectURL(blob);
+      var a = recSheetEl('recAudio');
+      if(a){ a.src = R2.url; a.hidden = false; }
+      addActivity(Math.max(2, Math.round((Date.now() - R2.t0) / 1000)), null, 'spoken');
+      bump('rec');
+      var res = recSheetEl('recResult');
+      if(res && R2.mode === 'practice'){
+        res.innerHTML = '<div class="note">سجلت ' + Math.round((Date.now() - R2.t0) / 1000) + ' ثانية. اسمع الجملة واسمع نفسك، وبعدها علّم على الكلمات اللي مش واضحة.</div>';
+        res.hidden = false;
+      }
+    };
+    R2.mr.start();
+    R2.recording = true;
+    R2.t0 = Date.now();
+    var b = recSheetEl('recBtn');
+    if(b){ b.textContent = '⏹ وقف'; b.classList.add('on'); }
+    if(R2.tick) clearInterval(R2.tick);
+    R2.tick = setInterval(function(){
+      var s = Math.round((Date.now() - R2.t0) / 1000);
+      var t = recSheetEl('recTime');
+      if(t) t.textContent = Math.floor(s/60) + ':' + ('0' + (s%60)).slice(-2);
+      if(s >= 120) recStop();
+    }, 500);
+  }).catch(function(err){
+    var kind = micErrName(err) || 'nodevice';
+    var raw = (err && (err.name + ': ' + err.message)) || String(err);
+    micExplain(kind, raw);
+    var eb = recSheetEl('recErr');
+    if(eb){ eb.hidden = false; eb.textContent = 'raw: ' + raw; }
+  });
+}
+function recPlaySentence(rate){
+  var el = recSheetEl('recSent');
+  if(el && el.textContent) speak(el.textContent, rate || DB.settings.rate);
+}
+function recMarkWord(w){
+  if(!w) return;
+  DB.weak = DB.weak || {};
+  DB.weak[w] = (DB.weak[w] || 0) + 1;
+  save();
+  toast('اتحفظت في كلماتك الضعيفة: ' + w);
+  renderWeak();
+}
+
+/* ── raw diagnostics for the mic test ── */
+function micDiagnostics(){
+  var e = uaInfo();
+  var lines = [];
+  lines.push('SpeechRecognition: ' + (SR ? 'موجود' : 'مش موجود'));
+  lines.push('secureContext: ' + e.secure + ' (' + e.proto + ')');
+  lines.push('mediaDevices: ' + !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia));
+  lines.push('MediaRecorder: ' + (window.MediaRecorder ? 'موجود' : 'مش موجود'));
+  lines.push('inAppBrowser: ' + e.inApp);
+  lines.push('ios: ' + e.ios);
+  return lines.join('\n');
+}
+
+/* ── platform statement at boot ── */
+function micBootStatement(){
+  var e = uaInfo();
+  if(e.inApp){
+    micBanner('انت جوه متصفح تطبيق. افتح اللينك في Chrome عشان المايك يشتغل.', 'ua=' + e.ua.slice(0, 80));
+    return;
+  }
+  if(!e.secure && e.proto !== 'file:'){
+    micBanner('الصفحة مش على HTTPS — المتصفح مش هيفتح المايك.', 'protocol=' + e.proto);
+    return;
+  }
+  if(REC_ONLY){
+    var oldB = document.getElementById('banner');
+    if(oldB){ oldB.classList.remove('on'); oldB.innerHTML = ''; }
+    micExplain('no-api', 'SpeechRecognition: not exposed' + (e.ios ? ' (iOS/WKWebView)' : ''));
+  }
+}
+
+/* wiring for the recorder sheet */
+(function(){
+  var x = document.getElementById('recX'); if(x) x.onclick = recClose;
+  var d = document.getElementById('recDone'); if(d) d.onclick = recClose;
+  var b = document.getElementById('recBtn'); if(b) b.onclick = recToggle;
+  var p1 = document.getElementById('recPlay'); if(p1) p1.onclick = function(){ recPlaySentence(DB.settings.rate); };
+  var p2 = document.getElementById('recSlow'); if(p2) p2.onclick = function(){ recPlaySentence(0.62); };
+  var w = document.getElementById('recWords');
+  if(w) w.onclick = function(e){ var c = e.target.closest('button'); if(c) recMarkWord(c.dataset.w); };
+  var bx = document.getElementById('micBannerX');
+  if(bx) bx.onclick = function(){ var m = document.getElementById('micBanner'); if(m) m.hidden = true; };
+})();
+
 /* boot */
 applyTheme();
 buildPool();
@@ -2073,6 +2375,7 @@ planRender();
 aiRender();
 termsRender();
 dictNew();
+micBootStatement();
 (function deepLink(){
   var h = (location.hash || '').replace('#','');
   if(h && document.getElementById('v-' + h)) switchView(h);
