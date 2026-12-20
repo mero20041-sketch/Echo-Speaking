@@ -913,19 +913,11 @@ function meterStop(){
 }
 function meterDots(el, on){
   if(!el) return;
-  if(!on){ el.innerHTML = ''; return; }
-  var html = '';
-  for(var i=0;i<14;i++) html += '<i></i>';
+  if(!on){ el.innerHTML = ''; el.classList.remove('live'); return; }
+  var html = '', i;
+  for(i = 0; i < 14; i++) html += '<i style="animation-delay:' + (i * 70) + 'ms"></i>';
   el.innerHTML = html;
-  var bars = el.querySelectorAll('i');
-  var tick = function(){
-    if(!meter.stream){ return; }
-    for(var i=0;i<bars.length;i++){
-      bars[i].style.height = (5 + Math.random()*20) + 'px';
-    }
-    requestAnimationFrame(tick);
-  };
-  tick();
+  el.classList.add('live');
 }
 
 /* ───────────────────────── recognition ───────────────────────── */
@@ -1061,6 +1053,8 @@ function finishListening(){
   if(recDone) return;
   recDone = true;
   recActive = false;
+  if(recWatch){ clearTimeout(recWatch); recWatch = null; }
+  if(recGrace){ clearTimeout(recGrace); recGrace = null; }
   meterStop();
   var text = recFinal.replace(/\s+/g,' ').trim();
   var ms = Date.now() - recStart;
@@ -1180,7 +1174,7 @@ function renderPracticeResult(res, heard, ms){
   html += '<div class="tip">'+tips.join('')+'</div>';
   html += '<div class="row" style="margin-top:10px">';
   html += '<button class="btn sm" id="btnReplay">🔊 اسمعها تاني</button>';
-  html += '<button class="btn sm" id="btnMe">🎧 اسمع نفسك</button><button class="btn sm" id="btnAB">⇄ قارن</button>';
+  if(meter.url) html += '<button class="btn sm" id="btnMe">🎧 اسمع نفسك</button><button class="btn sm" id="btnAB">⇄ قارن</button>';
   html += '<button class="btn sm primary" id="btnAgain">🎤 جرّب تاني</button>';
   html += '<button class="btn sm" id="btnGoNext">التالي ←</button>';
   html += '</div>';
